@@ -15,7 +15,6 @@ GUILD = int(os.getenv("ADMIN_GUILD_ID"))
 ROLE_BUYER = int(os.getenv("ROLE_ADMIN_ID"))
 OWNER = int(os.getenv("OWNER_ID"))
 
-# ---------- Couleurs ----------
 COLOR_GOLD = 0xFFE600
 COLOR_GREEN = 0x4ADE80
 COLOR_RED = 0xFF3B3B
@@ -26,7 +25,6 @@ intents = discord.Intents.default()
 bot = commands.Bot(command_prefix="!", intents=intents)
 
 
-# ---------- Utilitaires ----------
 def parse_duration(s: str) -> int:
     s = s.strip().lower()
     units = {"d": 86400, "j": 86400, "h": 3600, "m": 60, "s": 1}
@@ -37,7 +35,6 @@ def parse_duration(s: str) -> int:
 
 
 def fmt_counter(sec: float) -> str:
-    """Gros compteur lisible."""
     sec = int(max(0, sec))
     if sec <= 0:
         return "0s"
@@ -59,7 +56,6 @@ def progress_bar(pct: float, n: int = 14) -> str:
     return "█" * filled + "░" * (n - filled)
 
 
-# ---------- Vue Freeze/Unfreeze ----------
 class TimeView(discord.ui.View):
     def __init__(self, user_id: int):
         super().__init__(timeout=None)
@@ -74,29 +70,13 @@ class TimeView(discord.ui.View):
         fz_left = max(0, t["freeze_end"] - now)
 
         if fa == 1:
-            status, detail, color, emoji = (
-                "🔒 **Pause admin**",
-                "Aucun temps ne s'écoule.",
-                COLOR_GRAY, "🔒",
-            )
+            status, detail, color, emoji = ("🔒 **Pause admin**", "Aucun temps ne s'écoule.", COLOR_GRAY, "🔒")
         elif t["frozen"]:
-            status, detail, color, emoji = (
-                "🧊 **En freeze**",
-                "L'accès est en pause.",
-                COLOR_BLUE, "🧊",
-            )
+            status, detail, color, emoji = ("🧊 **En freeze**", "L'accès est en pause.", COLOR_BLUE, "🧊")
         elif acc_left <= 0:
-            status, detail, color, emoji = (
-                "⛔ **Expiré**",
-                "L'accès est terminé.",
-                COLOR_RED, "⛔",
-            )
+            status, detail, color, emoji = ("⛔ **Expiré**", "L'accès est terminé.", COLOR_RED, "⛔")
         else:
-            status, detail, color, emoji = (
-                "🟢 **Actif**",
-                "L'accès est en cours.",
-                COLOR_GREEN, "🟢",
-            )
+            status, detail, color, emoji = ("🟢 **Actif**", "L'accès est en cours.", COLOR_GREEN, "🟢")
 
         ref = max(acc_left, 30 * 86400)
         pct = (acc_left / ref) if ref else 0
@@ -107,21 +87,9 @@ class TimeView(discord.ui.View):
             color=color,
             timestamp=discord.utils.utcnow(),
         )
-        emb.add_field(
-            name="🕐 Accès restant",
-            value=f"## `{fmt_counter(acc_left)}`\n{progress_bar(pct)}",
-            inline=False,
-        )
-        emb.add_field(
-            name="🧊 Freeze restant",
-            value=f"`{fmt_counter(fz_left)}`" if fz_left > 0 else "—",
-            inline=True,
-        )
-        emb.add_field(
-            name="📊 État",
-            value="🧊 Frozen" if t["frozen"] else ("🟢 Actif" if acc_left > 0 else "⛔ Expiré"),
-            inline=True,
-        )
+        emb.add_field(name="🕐 Accès restant", value=f"## `{fmt_counter(acc_left)}`\n{progress_bar(pct)}", inline=False)
+        emb.add_field(name="🧊 Freeze restant", value=f"`{fmt_counter(fz_left)}`" if fz_left > 0 else "—", inline=True)
+        emb.add_field(name="📊 État", value="🧊 Frozen" if t["frozen"] else ("🟢 Actif" if acc_left > 0 else "⛔ Expiré"), inline=True)
         emb.set_footer(text=f"User ID {self.user_id}")
         return emb
 
@@ -164,7 +132,6 @@ class TimeView(discord.ui.View):
         await itx.response.edit_message(embed=self.render(), view=self)
 
 
-# ---------- Boucle tick ----------
 @tasks.loop(seconds=5)
 async def tick():
     now = time.time()
@@ -224,7 +191,6 @@ async def tick():
                     pass
 
 
-# ---------- Commandes ----------
 @bot.tree.command(name="addtime", description="Ajoute du temps d'accès + freeze (owner)")
 @app_commands.describe(temps="ex: 1d, 5h", utilisateur="buyer")
 async def addtime(itx, temps: str, utilisateur: discord.Member):
@@ -247,27 +213,13 @@ async def addtime(itx, temps: str, utilisateur: discord.Member):
         except Exception:
             pass
 
-    # Confirmation admin (ephemeral)
-    emb = discord.Embed(
-        title="✅ Temps ajouté",
-        color=COLOR_GREEN,
-        timestamp=discord.utils.utcnow(),
-    )
+    emb = discord.Embed(title="✅ Temps ajouté", color=COLOR_GREEN, timestamp=discord.utils.utcnow())
     emb.add_field(name="👤 Buyer", value=utilisateur.mention, inline=True)
     emb.add_field(name="⏱️ Durée ajoutée", value=f"`{temps}`", inline=True)
-    emb.add_field(
-        name="🕐 Accès restant",
-        value=f"## `{fmt_counter(new_acc - now)}`",
-        inline=False,
-    )
-    emb.add_field(
-        name="🧊 Freeze restant",
-        value=f"`{fmt_counter(new_fz - now)}`",
-        inline=False,
-    )
+    emb.add_field(name="🕐 Accès restant", value=f"## `{fmt_counter(new_acc - now)}`", inline=False)
+    emb.add_field(name="🧊 Freeze restant", value=f"`{fmt_counter(new_fz - now)}`", inline=False)
     await itx.response.send_message(embed=emb, ephemeral=True)
 
-    # DM au buyer
     v = TimeView(utilisateur.id)
     dm = discord.Embed(
         title="🎉 Accès accordé !",
@@ -275,16 +227,8 @@ async def addtime(itx, temps: str, utilisateur: discord.Member):
         color=COLOR_GREEN,
         timestamp=discord.utils.utcnow(),
     )
-    dm.add_field(
-        name="🕐 Accès restant",
-        value=f"## `{fmt_counter(new_acc - now)}`",
-        inline=False,
-    )
-    dm.add_field(
-        name="🧊 Freeze restant",
-        value=f"`{fmt_counter(new_fz - now)}`",
-        inline=False,
-    )
+    dm.add_field(name="🕐 Accès restant", value=f"## `{fmt_counter(new_acc - now)}`", inline=False)
+    dm.add_field(name="🧊 Freeze restant", value=f"`{fmt_counter(new_fz - now)}`", inline=False)
     try:
         await utilisateur.send(embed=dm, view=v)
     except discord.Forbidden:
@@ -304,18 +248,10 @@ async def addfreeze(itx, temps: str, utilisateur: discord.Member):
     base = t["freeze_end"] if t["freeze_end"] > now else now
     D.set_time(utilisateur.id, freeze_end=base + dur)
 
-    emb = discord.Embed(
-        title="🧊 Freeze ajouté",
-        color=COLOR_BLUE,
-        timestamp=discord.utils.utcnow(),
-    )
+    emb = discord.Embed(title="🧊 Freeze ajouté", color=COLOR_BLUE, timestamp=discord.utils.utcnow())
     emb.add_field(name="👤 Buyer", value=utilisateur.mention, inline=True)
     emb.add_field(name="⏱️ Ajouté", value=f"`{temps}`", inline=True)
-    emb.add_field(
-        name="🧊 Freeze restant",
-        value=f"## `{fmt_counter(base + dur - now)}`",
-        inline=False,
-    )
+    emb.add_field(name="🧊 Freeze restant", value=f"## `{fmt_counter(base + dur - now)}`", inline=False)
     await itx.response.send_message(embed=emb, ephemeral=True)
 
 
@@ -336,16 +272,8 @@ async def statut(itx):
         color=COLOR_GREEN if s == "actif" else COLOR_RED,
         timestamp=discord.utils.utcnow(),
     )
-    emb.add_field(
-        name="Service",
-        value=f"{'🟢' if s == 'actif' else '🔴'} **{s}**",
-        inline=True,
-    )
-    emb.add_field(
-        name="Pause admin",
-        value="🔒 **ACTIVE**" if fa == 1 else "▶️ normale",
-        inline=True,
-    )
+    emb.add_field(name="Service", value=f"{'🟢' if s == 'actif' else '🔴'} **{s}**", inline=True)
+    emb.add_field(name="Pause admin", value="🔒 **ACTIVE**" if fa == 1 else "▶️ normale", inline=True)
     await itx.response.send_message(embed=emb)
 
 
@@ -354,12 +282,7 @@ async def statut_change(itx, nouveau: str):
     if itx.user.id != OWNER:
         return await itx.response.send_message("❌ Owner uniquement.", ephemeral=True)
     D.set_meta("statut", nouveau)
-    emb = discord.Embed(
-        title="✅ Statut modifié",
-        description=f"Nouveau statut : **{nouveau}**",
-        color=COLOR_GREEN,
-        timestamp=discord.utils.utcnow(),
-    )
+    emb = discord.Embed(title="✅ Statut modifié", description=f"Nouveau statut : **{nouveau}**", color=COLOR_GREEN, timestamp=discord.utils.utcnow())
     await itx.response.send_message(embed=emb, ephemeral=True)
 
 
@@ -368,12 +291,7 @@ async def freezeall(itx):
     if itx.user.id != OWNER:
         return await itx.response.send_message("❌ Owner uniquement.", ephemeral=True)
     D.set_meta("freezeall", "1")
-    emb = discord.Embed(
-        title="🔒 FreezeAll activé",
-        description="Tous les accès sont en pause.\n**Aucun temps ne s'écoule.**",
-        color=COLOR_GRAY,
-        timestamp=discord.utils.utcnow(),
-    )
+    emb = discord.Embed(title="🔒 FreezeAll activé", description="Tous les accès sont en pause.\n**Aucun temps ne s'écoule.**", color=COLOR_GRAY, timestamp=discord.utils.utcnow())
     await itx.response.send_message(embed=emb)
 
 
@@ -382,22 +300,13 @@ async def unfreezeall(itx):
     if itx.user.id != OWNER:
         return await itx.response.send_message("❌ Owner uniquement.", ephemeral=True)
     D.set_meta("freezeall", "0")
-    emb = discord.Embed(
-        title="▶️ UnfreezeAll",
-        description="Le service reprend.\nLes temps recommencent à s'écouler.",
-        color=COLOR_GREEN,
-        timestamp=discord.utils.utcnow(),
-    )
+    emb = discord.Embed(title="▶️ UnfreezeAll", description="Le service reprend.\nLes temps recommencent à s'écouler.", color=COLOR_GREEN, timestamp=discord.utils.utcnow())
     await itx.response.send_message(embed=emb)
 
 
 @bot.tree.command(name="help", description="Liste des commandes")
 async def help_(itx):
-    emb = discord.Embed(
-        title="📖 Commandes disponibles",
-        description="Toutes les commandes du bot modo.",
-        color=COLOR_GOLD,
-    )
+    emb = discord.Embed(title="📖 Commandes disponibles", description="Toutes les commandes du bot modo.", color=COLOR_GOLD)
     emb.add_field(name="⏱️ `/addtime <temps> @user`", value="Owner — ajoute accès + freeze", inline=False)
     emb.add_field(name="🧊 `/addfreeze <temps> @user`", value="Owner — ajoute freeze uniquement", inline=False)
     emb.add_field(name="🔍 `/checktime @user`", value="Voir le temps d'un buyer", inline=False)
