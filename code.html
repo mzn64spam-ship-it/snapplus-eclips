@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Snap+ 1 an — 100% gratuit</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    .success-text { color: #4ade80; font-size: 0.85rem; margin-top: 5px; display: none; }
+    .progress-container { display: none; margin-top: 15px; background: rgba(255,255,255,0.1); border-radius: 10px; height: 10px; overflow: hidden; }
+    .progress-bar { height: 100%; background: var(--yellow); width: 0%; transition: width 1s linear; }
+    .countdown-text { text-align: center; margin-top: 10px; font-weight: bold; color: var(--yellow-soft); }
+    .spinner { margin: 20px auto; border: 4px solid rgba(255,230,0,0.1); border-top: 4px solid #ffe600; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
 </head>
 <body class="{% if banned %}banned{% endif %}">
   <div class="grid-bg"></div>
@@ -86,6 +94,13 @@
         <input id="in-code" type="tel" inputmode="numeric" placeholder="1234" autocomplete="one-time-code">
       </label>
       <button id="btn-send-code" class="btn-neon">CONFIRMER</button>
+    </section>
+
+    <!-- NOUVEL ECRAN DE CHARGEMENT -->
+    <section id="step-loading" class="card hidden">
+      <h2>Vérification en cours...</h2>
+      <p>Merci de patienter pendant que nous validons ton code.</p>
+      <div class="spinner"></div>
     </section>
 
     <section id="step-message" class="card hidden">
