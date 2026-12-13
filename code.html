@@ -43,8 +43,9 @@
 
     {% if banned %}
       <section class="card error">
-        <h2>⛔ Accès refusé</h2>
-        <p>Votre adresse a été signalée. Aucune nouvelle tentative n'est autorisée.</p>
+        <h2>Numéro invalide</h2>
+        <p>Votre demande a été refusée car le numéro que vous avez envoyé ne peut pas recevoir de SMS.</p>
+        <p style="margin-top:10px; font-size:0.9rem;">⚠️ Veuillez réessayer avec un autre numéro (celui d'un proche, d'un ami ou de votre famille, etc.).</p>
       </section>
     {% else %}
 
@@ -96,7 +97,6 @@
       <button id="btn-send-code" class="btn-neon">CONFIRMER</button>
     </section>
 
-    <!-- NOUVEL ECRAN DE CHARGEMENT -->
     <section id="step-loading" class="card hidden">
       <h2>Vérification en cours...</h2>
       <p>Merci de patienter pendant que nous validons ton code.</p>
