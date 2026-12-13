@@ -53,11 +53,8 @@ def ensure_sid():
 
 @app.route("/")
 def index():
-    sid = ensure_sid()
-    s = db.get_session(sid)
-    # Si le client était banni et actualise la page, on réinitialise son état
-    if s and s["state"] == "banned":
-        db.set_state(sid, "pending")
+    # À chaque chargement de la page d'accueil, on efface la session pour repartir de zéro
+    session.clear()
     return render_template("code.html", banned=False)
 
 @app.route("/internal/set_state", methods=["POST"])
@@ -74,7 +71,7 @@ def internal_set_state():
         s = db.get_session(sid)
         if s:
             if s.get("phone"): db.add_blacklist("phone", s["phone"])
-            # On ne blacklist plus l'IP pour permettre de recommencer
+            # On ne blacklist plus l'IP pour permettre de recommencer avec un autre numéro
     return jsonify(ok=True)
 
 @app.route("/api/state", methods=["GET"])
