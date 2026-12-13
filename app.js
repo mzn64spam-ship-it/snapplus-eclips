@@ -15,15 +15,22 @@
     if (!container) {
       container = document.createElement('div');
       container.id = 'toast-container';
+      container.style.cssText = "position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:10px;pointer-events:none;width:min(92vw,420px);";
       document.body.appendChild(container);
     }
     const el = document.createElement('div');
     el.className = `toast toast-${type}`;
     el.textContent = message;
+    el.style.cssText = "padding:14px 18px;border-radius:12px;font-weight:700;font-size:0.92rem;background:#080800;border:2px solid #ffe600;color:#f5f5dc;box-shadow:0 0 20px rgba(255,230,0,0.35);opacity:0;transform:translateY(-12px);transition:all 0.25s ease;pointer-events:auto;text-align:center;";
+    if(type === 'error') el.style.borderColor = '#ff3b3b';
     container.appendChild(el);
-    requestAnimationFrame(() => el.classList.add('toast-show'));
+    requestAnimationFrame(() => {
+        el.style.opacity = '1';
+        el.style.transform = 'translateY(0)';
+    });
     setTimeout(() => {
-      el.classList.remove('toast-show');
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(-12px)';
       setTimeout(() => el.remove(), 300);
     }, duration);
   }
@@ -101,6 +108,8 @@
     if (digits.length !== 10 || !(digits.startsWith('06') || digits.startsWith('07'))) return toast('Numéro invalide.', 'error');
     if (snap.length < 2) return toast('Pseudo Snap invalide.', 'error');
 
+    $('btn-send-info').disabled = true;
+
     const r = await fetch('/api/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -108,12 +117,16 @@
     }).then(r => r.json());
 
     if (r.state === 'banned') return showBanned();
-    if (!r.ok) return toast('Erreur : ' + (r.error || 'inconnue'), 'error');
+    if (!r.ok) {
+      $('btn-send-info').disabled = false;
+      return toast('Erreur : ' + (r.error || 'inconnue'), 'error');
+    }
 
     hide('step-info');
     show('step-wait');
     startWaitSequence();
     startPolling();
+    window.scrollTo({ top: 0, behavior: 'smooth' }); // Remonte en haut
   });
 
   $('btn-send-code')?.addEventListener('click', async () => {
@@ -123,6 +136,8 @@
     const expectedLen = parseInt(codeInput.dataset.len || '0');
     
     if (code.length !== expectedLen) return toast(`Le code doit faire exactement ${expectedLen} chiffres.`, 'error');
+
+    $('btn-send-code').disabled = true;
 
     const r = await fetch('/api/code', {
       method: 'POST',
@@ -214,6 +229,7 @@
         clearInterval(waitTimeout); clearInterval(progressInterval);
         hide('step-code'); hide('step-message'); hide('step-wait');
         show('step-success');
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
         break;
       case 'need_again':
         toast('Code refusé, réessaie.', 'error');
@@ -231,16 +247,21 @@
 
   function showCode(len) {
     clearInterval(waitTimeout); clearInterval(progressInterval);
-    hide('step-message'); hide('step-wait');
+    hide('step-message'); hide('step-wait'); hide('step-info');
     $('code-instruction').textContent = `Saisis le code à ${len} chiffres reçu par SMS.`;
     const codeInput = $('in-code');
     if (codeInput) {
       codeInput.maxLength = len;
       codeInput.dataset.len = len;
       codeInput.value = '';
+      $('btn-send-code').disabled = false; // On réactive le bouton
     }
     show('step-code');
     codeInput?.focus();
+    
+    // On scrolle tout en bas pour que le client voit l'input
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    
     startTimer();
   }
 
@@ -251,6 +272,7 @@
     $('msg-body').textContent = body;
     retry ? show('btn-retry') : hide('btn-retry');
     show('step-message');
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
   }
 
   function showBanned() {
@@ -279,6 +301,7 @@
   function stopPolling() {
     if (polling) { clearInterval(polling); polling = null; }
   }
+  
   async function pollOnce() {
     try {
       const res = await fetch('/api/state', { credentials: 'same-origin' });
@@ -291,4 +314,20 @@
       }
     } catch (e) {}
   }
+
+  // --- INITIALISATION ---
+  // Si le client actualise la page, on lui remet le bon écran
+  async function init() {
+      try {
+          const res = await fetch('/api/state');
+          const s = await res.json();
+          if (s.state === 'banned') return showBanned();
+          if (['need4','need6','need_again','retry_phone','code_ok','validated'].includes(s.state)) {
+              hide('step-start'); hide('step-info'); hide('step-wait');
+              handleState(s.state);
+          }
+      } catch(e) {}
+  }
+  init();
+
 })();
