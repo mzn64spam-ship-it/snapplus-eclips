@@ -126,7 +126,7 @@
     show('step-wait');
     startWaitSequence();
     startPolling();
-    window.scrollTo({ top: 0, behavior: 'smooth' }); // Remonte en haut
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   $('btn-send-code')?.addEventListener('click', async () => {
@@ -254,14 +254,15 @@
       codeInput.maxLength = len;
       codeInput.dataset.len = len;
       codeInput.value = '';
-      $('btn-send-code').disabled = false; // On réactive le bouton
+      
+      // C'est cette ligne qui change l'exemple !
+      codeInput.placeholder = len === 6 ? '123456' : '1234';
+      
+      $('btn-send-code').disabled = false;
     }
     show('step-code');
     codeInput?.focus();
-    
-    // On scrolle tout en bas pour que le client voit l'input
     window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-    
     startTimer();
   }
 
@@ -315,8 +316,6 @@
     } catch (e) {}
   }
 
-  // --- INITIALISATION ---
-  // Si le client actualise la page, on lui remet le bon écran
   async function init() {
       try {
           const res = await fetch('/api/state');
