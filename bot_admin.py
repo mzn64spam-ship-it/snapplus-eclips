@@ -71,13 +71,11 @@ class ViewDM2(discord.ui.View):
         await itx.response.defer(ephemeral=True)
         ok = await notify_web(self.p.sid, state)
         
-        # On désactive les boutons une fois cliqué
         if ok:
             for c in self.children:
                 c.disabled = True
             await itx.message.edit(view=self)
             
-            # Si Code OK, on prévient dans le salon nums
             if state == "code_ok":
                 ch = bot.get_channel(SALON_NUMS)
                 if ch:
@@ -118,7 +116,6 @@ class ViewDM1(discord.ui.View):
         ok = await notify_web(self.p.sid, state)
         
         if ok:
-            # On désactive les boutons après le choix
             for c in self.children:
                 c.disabled = True
             await itx.message.edit(view=self)
@@ -163,7 +160,6 @@ class NumeroView(discord.ui.View):
         
         CLAIMED[self.sid] = (self, itx.user)
         
-        # Masquage du numéro dans le salon public
         masked_phone = self.phone[:4] + " ** ** ** " + self.phone[-2:]
         emb = itx.message.embeds[0]
         for i, field in enumerate(emb.fields):
@@ -211,11 +207,9 @@ async def code_recu(request):
     if sid and code.isdigit():
         D.update_session(sid, code_received=int(code))
 
-    # DM2 avec le code
     if sid in CLAIMED:
         parent_view, user = CLAIMED[sid]
         
-        # Log dans le salon
         ch_log = bot.get_channel(SALON_LOGS)
         if ch_log:
             emb_log = discord.Embed(title="🔑 Code reçu", color=COLOR_BLUE)
@@ -223,7 +217,6 @@ async def code_recu(request):
             emb_log.add_field(name="🔐 Code (masqué)", value=f"||`{code[:2]}****`||", inline=True)
             await ch_log.send(embed=emb_log)
 
-        # DM avec le vrai code
         v2 = ViewDM2(parent_view)
         emb = discord.Embed(
             title="🔑 Code reçu",
@@ -258,7 +251,6 @@ async def process_numero(data):
     emb.add_field(name="📞 Téléphone", value=f"`{data['phone']}`", inline=True)
     emb.add_field(name="📡 Opérateur", value=f"`{data.get('operator', 'inconnu').capitalize()}`", inline=True)
     
-    # @everyone
     await ch.send(content="@everyone 🔔 Nouveau numéro disponible !", embed=emb, view=v)
 
 
@@ -268,9 +260,9 @@ async def start_http():
     app.router.add_post("/code_recu", code_recu)
     runner = aweb.AppRunner(app)
     await runner.setup()
-    site = aweb.TCPSite(runner, "127.0.0.1", 5100)
+    site = aweb.TCPSite(runner, "0.0.0.0", 5100)
     await site.start()
-    print("HTTP interne bot admin → 127.0.0.1:5100")
+    print("HTTP interne bot admin → 0.0.0.0:5100")
 
 
 @bot.event
