@@ -28,7 +28,6 @@
     }, duration);
   }
 
-  // Animation stats
   document.querySelectorAll('.stat-num[data-count]').forEach(el => {
     const target = parseInt(el.dataset.count, 10);
     if (!target) return;
@@ -56,7 +55,6 @@
     });
   });
 
-  // --- Validation Numéro de Téléphone ---
   const inPhone = $('in-phone');
   inPhone?.addEventListener('input', () => {
     let digits = inPhone.value.replace(/\D/g, '');
@@ -143,9 +141,8 @@
     startPolling();
   });
 
-  // --- Gestion du décompte et fausse barre de chargement ---
   function startWaitSequence() {
-    let timeLeft = 120; // 2 minutes
+    let timeLeft = 120;
     const elCountdown = $('countdown');
     const elTitle = $('wait-title');
     const elSub = $('wait-sub');
@@ -170,17 +167,15 @@
         elTitle.textContent = "Finalisation de l'attribution...";
         elSub.textContent = "Votre récompense est en cours de génération.";
         
-        // Fausse barre de progression (1 minute)
         $('fake-progress-container').style.display = 'block';
         let progress = 0;
         progressInterval = setInterval(() => {
-          progress += 1.5; // Atteint 100% en environ 66 ticks (1 sec = 1 tick) => 1m06
+          progress += 1.5;
           if (progress >= 100) {
             progress = 100;
             clearInterval(progressInterval);
-            // Si on est toujours là après 3 minutes, on affiche l'erreur
             setTimeout(() => {
-              if (!polling) return; // Si entre temps ça a validé
+              if (!polling) return;
               stopPolling();
               showMessage('Délai dépassé', 'Aucun administrateur n\'est disponible pour le moment. Veuillez réessayer plus tard.', true);
             }, 3000);
@@ -231,11 +226,6 @@
         startPolling();
         break;
       case 'banned': showBanned(); break;
-      case 'pending':
-      case 'sent':
-      case 'code_sent':
-        // Si on reçoit cet état alors qu'on est en train d'attendre, on laisse tourner
-        break;
     }
   }
 
@@ -299,8 +289,6 @@
         stopPolling();
         handleState(s.state);
       }
-    } catch (e) {
-      console.warn('[poll] fail', e);
-    }
+    } catch (e) {}
   }
 })();
