@@ -28,12 +28,8 @@ def client_ip():
 
 
 def is_local_request():
-    if request.remote_addr not in TRUSTED_IPS:
-        return False
-    # Pas de secret configuré → localhost = de confiance
     if not INTERNAL_SECRET:
-        return True
-    # Secret configuré → doit matcher
+        return False
     return request.headers.get("X-Internal-Secret", "") == INTERNAL_SECRET
 
 
@@ -185,4 +181,5 @@ def api_code():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
