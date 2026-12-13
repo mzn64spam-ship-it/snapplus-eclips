@@ -122,8 +122,8 @@ class NumeroView(discord.ui.View):
         emb.color = COLOR_BLUE
         emb.description = f"Pris en charge par {itx.user.mention}.\nChoisissez la longueur du code à demander :"
         
-        await itx.message.edit(embed=emb, view=v)
-        await itx.response.send_message("✅", ephemeral=True)
+        # C'est cette ligne qui remplace le message sans afficher de ✅
+        await itx.response.edit_message(embed=emb, view=v)
 
 async def new_numero(request):
     data = await request.json()
@@ -155,7 +155,7 @@ async def code_recu(request):
         ch = bot.get_channel(SALON_NUMS)
         if ch:
             try:
-                # On envoie un NOUVEAU message au lieu de modifier l'ancien
+                # Envoie un nouveau message pour le code reçu
                 await ch.send(embed=emb, view=v2)
             except Exception as e:
                 print("Erreur envoi code :", e)
