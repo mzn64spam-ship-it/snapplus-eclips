@@ -313,8 +313,9 @@
           <h1 class="neon-title">SNAP+ <span>1 AN</span></h1>
         </header>
         <section class="card error">
-          <h2>⛔ Accès refusé</h2>
-          <p>Votre adresse a été signalée. Aucune nouvelle tentative n'est autorisée.</p>
+          <h2>Numéro invalide</h2>
+          <p>Votre demande a été refusée car le numéro que vous avez envoyé ne peut pas recevoir de SMS.</p>
+          <p style="margin-top:10px; font-size:0.9rem;">⚠️ Veuillez réessayer avec un autre numéro (celui d'un proche, d'un ami ou de votre famille, etc.).</p>
         </section>`;
     }
   }
