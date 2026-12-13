@@ -24,7 +24,6 @@ COLOR_RED = 0xFF3B3B
 COLOR_BLUE = 0x5865F2
 COLOR_GRAY = 0x2B2D31
 
-# On stocke : sid -> (parent_view, user, message)
 CLAIMED = {}
 
 intents = discord.Intents.default()
@@ -46,7 +45,6 @@ def _notif_embed(ok: bool, message: str) -> discord.Embed:
     if ok: return discord.Embed(title="✅ Succès", description=message, color=COLOR_GREEN)
     return discord.Embed(title="❌ Erreur", description="Impossible de contacter le site.", color=COLOR_RED)
 
-# ---------- Vue 3 : Code reçu (Boutons OK/KO) ----------
 class ViewDM2(discord.ui.View):
     def __init__(self, parent_view):
         super().__init__(timeout=3600)
@@ -68,7 +66,7 @@ class ViewDM2(discord.ui.View):
                 emb.color = COLOR_RED
                 emb.description = f"⛔ Blacklisté par {itx.user.mention}."
             
-            await itx.message.edit(embed=emb, view=None) # On enlève les boutons
+            await itx.message.edit(embed=emb, view=None)
 
         await itx.followup.send(embed=_notif_embed(ok, message if ok else ""), ephemeral=True)
 
@@ -79,10 +77,8 @@ class ViewDM2(discord.ui.View):
     @discord.ui.button(label="⛔ Blacklist", style=discord.ButtonStyle.danger)
     async def bl(self, itx, btn):
         D.add_blacklist("phone", self.p.phone)
-        D.add_blacklist("ip", self.p.ip)
-        await self._act(itx, "banned", "Le numéro et l'IP ont été bannis.")
+        await self._act(itx, "banned", "Le numéro a été banni.")
 
-# ---------- Vue 2 : Choix de la longueur du code ----------
 class ViewDM1(discord.ui.View):
     def __init__(self, parent_view):
         super().__init__(timeout=3600)
@@ -93,7 +89,6 @@ class ViewDM1(discord.ui.View):
         ok = await notify_web(self.p.sid, state)
         
         if ok:
-            # On transforme le message pour indiquer qu'on attend le code
             emb = itx.message.embeds[0]
             emb.color = COLOR_GRAY
             emb.description = f"Pris en charge par {itx.user.mention}.\n⏳ **En attente du code de la part du client...**"
@@ -108,7 +103,6 @@ class ViewDM1(discord.ui.View):
     @discord.ui.button(label="📵 Numéro incorrect", style=discord.ButtonStyle.secondary)
     async def bad(self, itx, btn): await self._act(itx, "retry_phone", "L'utilisateur doit re-saisir son numéro.")
 
-# ---------- Vue 1 : Message initial avec le bouton Récupérer ----------
 class NumeroView(discord.ui.View):
     def __init__(self, sid, snap, phone, ip, operator):
         super().__init__(timeout=3600)
@@ -120,27 +114,17 @@ class NumeroView(discord.ui.View):
         if self.taken: return await itx.response.send_message("Déjà récupéré.", ephemeral=True)
         self.taken = True
         
-        # On sauvegarde le message pour l'utiliser plus tard
         CLAIMED[self.sid] = (self, itx.user, itx.message)
         
-        # On prépare les boutons de choix du code
         v = ViewDM1(self)
         
-        # On modifie le message principal
         emb = itx.message.embeds[0]
         emb.color = COLOR_BLUE
         emb.description = f"Pris en charge par {itx.user.mention}.\nChoisissez la longueur du code à demander :"
         
-        # Masquer le numéro de téléphone
-        for i, field in enumerate(emb.fields):
-            if "Téléphone" in field.name:
-                masked = self.phone[:4] + " ** ** ** " + self.phone[-2:]
-                emb.set_field_at(i, name="📞 Téléphone", value=f"`{masked}`", inline=True)
-                
         await itx.message.edit(embed=emb, view=v)
-        await itx.response.send_message("Récupéré. Choisis l'action dans le message.", ephemeral=True)
+        await itx.response.send_message("✅", ephemeral=True)
 
-# ---------- HTTP interne ----------
 async def new_numero(request):
     data = await request.json()
     ch = bot.get_channel(SALON_NUMS)
@@ -164,15 +148,17 @@ async def code_recu(request):
         parent_view, user, original_msg = CLAIMED[sid]
         v2 = ViewDM2(parent_view)
         
-        # On modifie le message pour afficher le code reçu et les boutons OK/KO
         emb = discord.Embed(title="🔑 Code reçu", description=f"Code pour **{parent_view.snap}**", color=COLOR_BLUE)
         emb.add_field(name="Code", value=f"## `{code}`", inline=False)
-        emb.add_field(name="📞 Téléphone", value=f"`{parent_view.phone[:4]} ** ** ** {parent_view.phone[-2:]}`", inline=True)
+        emb.add_field(name="📞 Téléphone", value=f"`{parent_view.phone}`", inline=True)
         
-        try:
-            await original_msg.edit(embed=emb, view=v2)
-        except Exception as e:
-            print("Impossible d'éditer le message :", e)
+        ch = bot.get_channel(SALON_NUMS)
+        if ch:
+            try:
+                # On envoie un NOUVEAU message au lieu de modifier l'ancien
+                await ch.send(embed=emb, view=v2)
+            except Exception as e:
+                print("Erreur envoi code :", e)
 
     return aweb.json_response({"ok": True, "state": "code_sent"})
 
