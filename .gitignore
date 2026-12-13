@@ -1,0 +1,28 @@
+# Variables privées
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Bases de données
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Logs
+*.log
+
+# Éditeurs
+.vscode/
+.idea/
+
+# Système
+.DS_Store
+Thumbs.db
