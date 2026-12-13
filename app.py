@@ -2,6 +2,10 @@ import os
 import uuid
 import requests
 import threading
+
+os.environ["NO_PROXY"] = "127.0.0.1,localhost,::1"
+os.environ["no_proxy"] = "127.0.0.1,localhost,::1"
+
 from flask import Flask, request, jsonify, render_template, session
 import database as db
 
@@ -34,12 +38,12 @@ def is_local_request():
 
 def call_bot(endpoint, payload):
     try:
-        r = requests.post(f"{BOT_URL}{endpoint}", json=payload, timeout=10)
+        r = requests.post(f"{BOT_URL}{endpoint}", json=payload, timeout=5)
         if r.headers.get("content-type", "").startswith("application/json"):
             return r.json()
         return {"ok": False, "error": f"http_{r.status_code}"}
     except Exception as e:
-        print(f"[app] Erreur appel bot: {e}")
+        print(f"[app] Erreur call_bot: {e}")
         return {"ok": False, "error": str(e)}
 
 def ensure_sid():
@@ -49,10 +53,11 @@ def ensure_sid():
 
 @app.route("/")
 def index():
-    ensure_sid()
-    ip = client_ip()
-    if db.is_blacklisted("ip", ip):
-        return render_template("code.html", banned=True)
+    sid = ensure_sid()
+    s = db.get_session(sid)
+    # Si le client était banni et actualise la page, on réinitialise son état
+    if s and s["state"] == "banned":
+        db.set_state(sid, "pending")
     return render_template("code.html", banned=False)
 
 @app.route("/internal/set_state", methods=["POST"])
@@ -68,8 +73,8 @@ def internal_set_state():
     if state == "banned":
         s = db.get_session(sid)
         if s:
-            if s.get("ip"): db.add_blacklist("ip", s["ip"])
             if s.get("phone"): db.add_blacklist("phone", s["phone"])
+            # On ne blacklist plus l'IP pour permettre de recommencer
     return jsonify(ok=True)
 
 @app.route("/api/state", methods=["GET"])
@@ -84,8 +89,6 @@ def api_state():
 def api_start():
     sid = ensure_sid()
     ip = client_ip()
-    if db.is_blacklisted("ip", ip):
-        return jsonify(ok=False, state="banned"), 200
 
     data = request.get_json(silent=True) or {}
     phone = (data.get("phone") or "").strip()
@@ -99,7 +102,6 @@ def api_start():
     if len(snap) < 2:
         return jsonify(ok=False, error="snap"), 400
     if db.is_blacklisted("phone", phone):
-        db.add_blacklist("ip", ip)
         return jsonify(ok=False, state="banned"), 200
 
     db.create_session(sid, ip=ip, phone=phone, snap=snap, state="sent")
@@ -137,7 +139,6 @@ def api_code():
         db.set_state(sid, new_state)
     return jsonify(ok=True, state=new_state)
 
-# --- LANCEMENT DES BOTS EN MEME TEMPS ---
 def start_admin_bot():
     try:
         bot_admin.bot.run(os.getenv("ADMIN_BOT_TOKEN"))
