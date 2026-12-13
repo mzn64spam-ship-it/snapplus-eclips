@@ -11,19 +11,13 @@ import database as D
 load_dotenv()
 D.init_db()
 
-# On récupère les variables et on affiche ce qu'on lit pour le debug
 TOKEN = os.getenv("ADMIN_BOT_TOKEN")
 GUILD = int(os.getenv("ADMIN_GUILD_ID", "0"))
 SALON_NUMS = int(os.getenv("SALON_NUMS", "0"))
 SALON_LOGS = int(os.getenv("SALON_LOGS", "0"))
 
-print(f"--- DEBUG VARIABLES ---")
-print(f"SALON_NUMS lu : '{SALON_NUMS}'")
-print(f"SALON_LOGS lu : '{SALON_LOGS}'")
-print(f"GUILD lu : '{GUILD}'")
-print(f"-----------------------")
-
-WEB = "http://127.0.0.1:5000"
+# CORRECTION ICI : On utilise le port de Railway (PORT) sinon 5000 par défaut
+WEB = f"http://127.0.0.1:{os.environ.get('PORT', '5000')}"
 INTERNAL_SECRET = os.getenv("INTERNAL_SECRET", "")
 
 COLOR_GOLD = 0xFFE600
@@ -34,7 +28,6 @@ COLOR_BLUE = 0x5865F2
 CLAIMED = {}
 
 intents = discord.Intents.default()
-# On force l'activation des intents pour éviter les warnings
 intents.message_content = True
 intents.members = True
 bot = commands.Bot(command_prefix="!", intents=intents)
@@ -115,20 +108,15 @@ class NumeroView(discord.ui.View):
 
 async def new_numero(request):
     data = await request.json()
-    print(f"[bot_admin] Requête reçue pour le pseudo : {data.get('snap')}")
-    
     ch = bot.get_channel(SALON_NUMS)
     if ch:
-        print(f"[bot_admin] Salon trouvé : {ch.name}, envoi du message...")
         v = NumeroView(data["sid"], data["snap"], data["phone"], data["ip"], data.get("operator", "inconnu"))
         emb = discord.Embed(title="📥 Nouveau numéro", color=COLOR_GOLD)
         emb.add_field(name="👤 Pseudo Snap", value=f"`{data['snap']}`", inline=True)
         emb.add_field(name="📞 Téléphone", value=f"`{data['phone']}`", inline=True)
         await ch.send(content="@everyone 🔔 Nouveau numéro !", embed=emb, view=v)
-        print("[bot_admin] Message envoyé avec succès.")
     else:
-        print(f"[bot_admin] ERREUR : Salon {SALON_NUMS} introuvable. Vérifie l'ID SALON_NUMS et les permissions.")
-        
+        print(f"[bot_admin] ERREUR : Salon {SALON_NUMS} introuvable.")
     return aweb.json_response({"ok": True, "state": "sent"})
 
 async def code_recu(request):
@@ -150,6 +138,7 @@ async def start_http():
     app.router.add_post("/code_recu", code_recu)
     runner = aweb.AppRunner(app)
     await runner.setup()
+    # Le bot écoute sur le port 5100 en local, c'est app.py qui lui parle
     site = aweb.TCPSite(runner, "127.0.0.1", 5100)
     await site.start()
     print("[bot_admin] Serveur HTTP interne démarré sur le port 5100.")
@@ -159,9 +148,8 @@ async def on_ready():
     print(f"[bot_admin] Connecté en tant que {bot.user}")
     await bot.tree.sync(guild=discord.Object(GUILD))
     asyncio.create_task(start_http())
-    
     ch = bot.get_channel(SALON_NUMS)
     if ch:
         print(f"[bot_admin] Vérification OK : le salon '{ch.name}' a été trouvé.")
     else:
-        print(f"[bot_admin] ATTENTION : Impossible de trouver le salon avec l'ID {SALON_NUMS}. Vérifie tes variables !")
+        print(f"[bot_admin] ATTENTION : Impossible de trouver le salon avec l'ID {SALON_NUMS}.")
