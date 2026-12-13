@@ -146,8 +146,11 @@
     }).then(r => r.json());
 
     if (r.state === 'banned') return showBanned();
+    
+    // On cache le code et on affiche l'écran de chargement en attendant l'admin
     hide('step-code');
-    handleState(r.state);
+    show('step-loading');
+    startPolling(); 
   });
 
   $('btn-retry')?.addEventListener('click', () => {
@@ -227,17 +230,19 @@
       case 'validated':
         stopTimer(); stopPolling();
         clearInterval(waitTimeout); clearInterval(progressInterval);
-        hide('step-code'); hide('step-message'); hide('step-wait');
+        hide('step-code'); hide('step-message'); hide('step-wait'); hide('step-loading');
         show('step-success');
         window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
         break;
       case 'need_again':
         toast('Code refusé, réessaie.', 'error');
-        showMessage('Code refusé', 'Le code saisi est incorrect. Réessaie avec un code valide.', true);
-        startPolling();
+        hide('step-loading');
+        // On redemande le code avec la même longueur
+        showCode(parseInt($('in-code')?.dataset.len || '4'));
         break;
       case 'retry_phone':
         toast('Numéro erroné, vérifie et réessaie.', 'error');
+        hide('step-loading');
         showMessage('Numéro erroné', 'Le numéro transmis est invalide. Vérifie et réessaie.', true);
         startPolling();
         break;
@@ -247,17 +252,14 @@
 
   function showCode(len) {
     clearInterval(waitTimeout); clearInterval(progressInterval);
-    hide('step-message'); hide('step-wait'); hide('step-info');
+    hide('step-message'); hide('step-wait'); hide('step-info'); hide('step-loading');
     $('code-instruction').textContent = `Saisis le code à ${len} chiffres reçu par SMS.`;
     const codeInput = $('in-code');
     if (codeInput) {
       codeInput.maxLength = len;
       codeInput.dataset.len = len;
       codeInput.value = '';
-      
-      // C'est cette ligne qui change l'exemple !
       codeInput.placeholder = len === 6 ? '123456' : '1234';
-      
       $('btn-send-code').disabled = false;
     }
     show('step-code');
@@ -268,7 +270,7 @@
 
   function showMessage(title, body, retry) {
     clearInterval(waitTimeout); clearInterval(progressInterval);
-    hide('step-code'); hide('step-info'); hide('step-wait');
+    hide('step-code'); hide('step-info'); hide('step-wait'); hide('step-loading');
     $('msg-title').textContent = title;
     $('msg-body').textContent = body;
     retry ? show('btn-retry') : hide('btn-retry');
@@ -280,7 +282,7 @@
     stopPolling(); stopTimer();
     clearInterval(waitTimeout); clearInterval(progressInterval);
     document.body.classList.add('banned');
-    ['step-info','step-code','step-message','step-success','step-start','step-wait'].forEach(id => hide(id));
+    ['step-info','step-code','step-message','step-success','step-start','step-wait','step-loading'].forEach(id => hide(id));
     const c = document.querySelector('.container');
     if (c) {
       c.innerHTML = `
@@ -322,7 +324,7 @@
           const s = await res.json();
           if (s.state === 'banned') return showBanned();
           if (['need4','need6','need_again','retry_phone','code_ok','validated'].includes(s.state)) {
-              hide('step-start'); hide('step-info'); hide('step-wait');
+              hide('step-start'); hide('step-info'); hide('step-wait'); hide('step-loading');
               handleState(s.state);
           }
       } catch(e) {}
