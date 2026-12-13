@@ -28,8 +28,10 @@ def client_ip():
 
 
 def is_local_request():
-    if not INTERNAL_SECRET:
+    if request.remote_addr not in TRUSTED_IPS:
         return False
+    if not INTERNAL_SECRET:
+        return True
     return request.headers.get("X-Internal-Secret", "") == INTERNAL_SECRET
 
 
