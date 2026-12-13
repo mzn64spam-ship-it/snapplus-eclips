@@ -14,8 +14,8 @@ db.init_db()
 BOT_URL = "http://127.0.0.1:5100"
 INTERNAL_SECRET = os.environ.get("INTERNAL_SECRET", "")
 
-# On dit à Flask d'aller chercher code.html à la racine
-app = Flask(__name__, template_folder='.', static_folder='.')
+# Ligne modifiée pour que Flask trouve bien le CSS et le JS à la racine
+app = Flask(__name__, template_folder='.', static_folder='.', static_url_path='')
 app.secret_key = os.environ.get("SNAPLUS_SECRET", "change-me-please")
 
 VALID_STATES = {
