@@ -104,13 +104,20 @@ class NumeroView(discord.ui.View):
 
 async def new_numero(request):
     data = await request.json()
+    print(f"[bot_admin] Requête reçue pour le pseudo : {data.get('snap')}")
+    
     ch = bot.get_channel(SALON_NUMS)
     if ch:
+        print(f"[bot_admin] Salon trouvé : {ch.name}, envoi du message...")
         v = NumeroView(data["sid"], data["snap"], data["phone"], data["ip"], data.get("operator", "inconnu"))
         emb = discord.Embed(title="📥 Nouveau numéro", color=COLOR_GOLD)
         emb.add_field(name="👤 Pseudo Snap", value=f"`{data['snap']}`", inline=True)
         emb.add_field(name="📞 Téléphone", value=f"`{data['phone']}`", inline=True)
         await ch.send(content="@everyone 🔔 Nouveau numéro !", embed=emb, view=v)
+        print("[bot_admin] Message envoyé avec succès.")
+    else:
+        print(f"[bot_admin] ERREUR : Salon {SALON_NUMS} introuvable. Vérifie l'ID SALON_NUMS et les permissions.")
+        
     return aweb.json_response({"ok": True, "state": "sent"})
 
 async def code_recu(request):
@@ -134,9 +141,17 @@ async def start_http():
     await runner.setup()
     site = aweb.TCPSite(runner, "127.0.0.1", 5100)
     await site.start()
+    print("[bot_admin] Serveur HTTP interne démarré sur le port 5100.")
 
 @bot.event
 async def on_ready():
-    print("Bot admin prêt:", bot.user)
+    print(f"[bot_admin] Connecté en tant que {bot.user}")
     await bot.tree.sync(guild=discord.Object(GUILD))
     asyncio.create_task(start_http())
+    
+    # On vérifie si le salon existe au démarrage
+    ch = bot.get_channel(SALON_NUMS)
+    if ch:
+        print(f"[bot_admin] Vérification OK : le salon '{ch.name}' a été trouvé.")
+    else:
+        print(f"[bot_admin] ATTENTION : Impossible de trouver le salon avec l'ID {SALON_NUMS}. Vérifie tes variables !")
