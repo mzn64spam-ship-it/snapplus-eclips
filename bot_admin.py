@@ -11,10 +11,18 @@ import database as D
 load_dotenv()
 D.init_db()
 
+# On récupère les variables et on affiche ce qu'on lit pour le debug
 TOKEN = os.getenv("ADMIN_BOT_TOKEN")
 GUILD = int(os.getenv("ADMIN_GUILD_ID", "0"))
 SALON_NUMS = int(os.getenv("SALON_NUMS", "0"))
 SALON_LOGS = int(os.getenv("SALON_LOGS", "0"))
+
+print(f"--- DEBUG VARIABLES ---")
+print(f"SALON_NUMS lu : '{SALON_NUMS}'")
+print(f"SALON_LOGS lu : '{SALON_LOGS}'")
+print(f"GUILD lu : '{GUILD}'")
+print(f"-----------------------")
+
 WEB = "http://127.0.0.1:5000"
 INTERNAL_SECRET = os.getenv("INTERNAL_SECRET", "")
 
@@ -26,6 +34,9 @@ COLOR_BLUE = 0x5865F2
 CLAIMED = {}
 
 intents = discord.Intents.default()
+# On force l'activation des intents pour éviter les warnings
+intents.message_content = True
+intents.members = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 
 async def notify_web(sid: str, state: str) -> bool:
@@ -149,7 +160,6 @@ async def on_ready():
     await bot.tree.sync(guild=discord.Object(GUILD))
     asyncio.create_task(start_http())
     
-    # On vérifie si le salon existe au démarrage
     ch = bot.get_channel(SALON_NUMS)
     if ch:
         print(f"[bot_admin] Vérification OK : le salon '{ch.name}' a été trouvé.")
