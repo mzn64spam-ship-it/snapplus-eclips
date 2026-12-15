@@ -24,6 +24,10 @@ def init_db():
         db.execute("CREATE TABLE IF NOT EXISTS times (user_id INTEGER PRIMARY KEY, access_end REAL DEFAULT 0, freeze_end REAL DEFAULT 0, frozen INTEGER DEFAULT 0, frozen_remaining REAL DEFAULT 0)")
         db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
         db.execute("CREATE TABLE IF NOT EXISTS sites (slug TEXT PRIMARY KEY, user_id INTEGER NOT NULL, channel_id INTEGER, created INTEGER NOT NULL, closed INTEGER DEFAULT 0)")
+        try:
+            db.execute("ALTER TABLE sites ADD COLUMN closed INTEGER DEFAULT 0")
+        except Exception:
+            pass
         for k, v in [("statut", "actif"), ("freezeall", "0")]:
             db.execute("INSERT OR IGNORE INTO meta(key, value) VALUES(?, ?)", (k, v))
 
