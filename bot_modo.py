@@ -66,6 +66,11 @@ class GenSiteView(discord.ui.View):
         if itx.guild is None or itx.guild.id != GUILD:
             return await itx.response.send_message("❌ Ce bouton n'est disponible que sur le serveur officiel.", ephemeral=True)
 
+        # Vérification du rôle Buyer
+        role = itx.guild.get_role(ROLE_BUYER)
+        if role is None or role not in itx.user.roles:
+            return await itx.response.send_message("❌ Tu dois avoir le rôle **Buyer** pour générer un site.", ephemeral=True)
+
         existing = D.get_site_by_user(itx.user.id)
         if existing:
             url = f"{PUBLIC_URL}/u/{existing['slug']}"
