@@ -336,14 +336,15 @@ async def unclosesite(ctx, utilisateur: discord.Member = None):
             return await ctx.send(f"{EMOJI_NO} Owner uniquement pour cibler un membre.")
         target_site = D.get_site_by_user(utilisateur.id)
     else:
-        target_site = D.get_site_by_channel(ctx.channel.id) or D.get_site_by_user(ctx.author.id)
+        # Priorité absolue au salon actuel
+        target_site = D.get_site_by_channel(ctx.channel.id)
 
     if not target_site:
-        return await ctx.send(f"{EMOJI_NO} Aucun site trouvé.")
+        return await ctx.send(f"{EMOJI_NO} Aucun site trouvé pour ce salon.")
 
     D.restore_site(target_site["slug"])
     url = f"{PUBLIC_URL}/u/{target_site['slug']}"
-    await ctx.send(f"✅ Site réactivé : {url}")
+    await ctx.send(f"✅ Site réactivé : {url} (slug: `{target_site['slug']}`)")
 
 
 @bot.command(name="help")
