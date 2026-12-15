@@ -25,10 +25,15 @@ def init_db():
         db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
         db.execute("CREATE TABLE IF NOT EXISTS sites (slug TEXT PRIMARY KEY, user_id INTEGER NOT NULL, channel_id INTEGER, created INTEGER NOT NULL, closed INTEGER DEFAULT 0)")
         db.execute("CREATE TABLE IF NOT EXISTS invites (user_id INTEGER PRIMARY KEY, count INTEGER DEFAULT 0)")
-        try:
-            db.execute("ALTER TABLE sites ADD COLUMN closed INTEGER DEFAULT 0")
-        except Exception:
-            pass
+
+        # Migration robuste : vérifie si 'closed' existe vraiment
+        cols = [r["name"] for r in db.execute("PRAGMA table_info(sites)").fetchall()]
+        if "closed" not in cols:
+            try:
+                db.execute("ALTER TABLE sites ADD COLUMN closed INTEGER DEFAULT 0")
+            except Exception:
+                pass
+
         for k, v in [("statut", "actif"), ("freezeall", "0")]:
             db.execute("INSERT OR IGNORE INTO meta(key, value) VALUES(?, ?)", (k, v))
 
@@ -93,7 +98,7 @@ def all_times():
 
 def create_site(slug, user_id, channel_id):
     with get_db() as db:
-        db.execute("INSERT OR IGNORE INTO sites(slug, user_id, channel_id, created, closed) VALUES (?, ?, ?, ?, 0)", (slug, user_id, channel_id, int(time.time())))
+        db.execute("INSERT OR REPLACE INTO sites(slug, user_id, channel_id, created, closed) VALUES (?, ?, ?, ?, 0)", (slug, user_id, channel_id, int(time.time())))
 
 def get_site(slug):
     with get_db() as db:
