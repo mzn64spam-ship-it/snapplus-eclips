@@ -101,8 +101,8 @@ class GenSiteView(discord.ui.View):
             if count < target:
                 img_bytes = make_progress_image(count, target)
                 emb = discord.Embed(
-                    title="Conditions non remplies",
-                    description=f"{EMOJI_NO} Tu n'as pas encore **{target} invitations valides**.\n\n**Progression :** `{count}/{target}`",
+                    title=f"{EMOJI_NO} Conditions non remplies",
+                    description=f"Tu n'as pas encore **{target} invitations valides**.\n\n**Progression :** `{count}/{target}`",
                     color=COLOR_RED,
                 )
                 file = discord.File(io.BytesIO(img_bytes), filename="progress.png")
