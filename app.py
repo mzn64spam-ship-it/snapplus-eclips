@@ -73,8 +73,8 @@ def index():
 @app.route("/u/<slug>")
 def index_slug(slug):
     site = db.get_site(slug)
-    if not site:
-        return "Site introuvable", 404
+    if not site or site.get("closed") == 1:
+        return render_template("closed.html"), 404
     session.clear()
     session["site_slug"] = slug
     return render_template("code.html", banned=False, site_slug=slug)
