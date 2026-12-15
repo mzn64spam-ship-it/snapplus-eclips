@@ -18,7 +18,7 @@ SALON_LOGS = int(os.getenv("SALON_LOGS", "0"))
 SALON_GEN = int(os.getenv("SALON_GEN", str(SALON_NUMS)))
 WEB = f"http://127.0.0.1:{os.environ.get('PORT', '5000')}"
 INTERNAL_SECRET = os.getenv("INTERNAL_SECRET", "")
-PUBLIC_URL = os.getenv("PUBLIC_URL", "http://localhost:8080")
+PUBLIC_URL = os.getenv("PUBLIC_URL", "http://localhost:8080").rstrip("/")
 
 COLOR_GOLD = 0xFFE600
 COLOR_GREEN = 0x4ADE80
