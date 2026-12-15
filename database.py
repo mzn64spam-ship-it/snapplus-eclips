@@ -1,8 +1,9 @@
+import os
 import sqlite3
 import time
 from contextlib import contextmanager
 
-DB_PATH = "snapplus.db"
+DB_PATH = os.getenv("DB_PATH", "snapplus.db")
 
 @contextmanager
 def get_db():
@@ -19,20 +20,22 @@ def get_db():
 
 def init_db():
     with get_db() as db:
-        db.execute("CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, snap TEXT, phone TEXT, ip TEXT, duree INTEGER DEFAULT 0, code_requested INTEGER DEFAULT 0, code_received INTEGER DEFAULT 0, state TEXT DEFAULT 'pending', created INTEGER NOT NULL, site_slug TEXT DEFAULT '')")
+        db.execute("CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, snap TEXT, phone TEXT, ip TEXT, duree INTEGER DEFAULT 0, code_requested INTEGER DEFAULT 0, code_received INTEGER DEFAULT 0, state TEXT DEFAULT 'pending', created INTEGER NOT NULL, site_slug TEXT DEFAULT '', channel_id INTEGER DEFAULT 0)")
         db.execute("CREATE TABLE IF NOT EXISTS blacklist (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, value TEXT NOT NULL, created INTEGER NOT NULL, UNIQUE(type, value))")
         db.execute("CREATE TABLE IF NOT EXISTS times (user_id INTEGER PRIMARY KEY, access_end REAL DEFAULT 0, freeze_end REAL DEFAULT 0, frozen INTEGER DEFAULT 0, frozen_remaining REAL DEFAULT 0)")
         db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
         db.execute("CREATE TABLE IF NOT EXISTS sites (slug TEXT PRIMARY KEY, user_id INTEGER NOT NULL, channel_id INTEGER, created INTEGER NOT NULL, closed INTEGER DEFAULT 0)")
         db.execute("CREATE TABLE IF NOT EXISTS invites (user_id INTEGER PRIMARY KEY, count INTEGER DEFAULT 0)")
 
-        # Migration robuste : vérifie si 'closed' existe vraiment
-        cols = [r["name"] for r in db.execute("PRAGMA table_info(sites)").fetchall()]
-        if "closed" not in cols:
-            try:
-                db.execute("ALTER TABLE sites ADD COLUMN closed INTEGER DEFAULT 0")
-            except Exception:
-                pass
+        cols_sites = [r["name"] for r in db.execute("PRAGMA table_info(sites)").fetchall()]
+        if "closed" not in cols_sites:
+            try: db.execute("ALTER TABLE sites ADD COLUMN closed INTEGER DEFAULT 0")
+            except Exception: pass
+
+        cols_sess = [r["name"] for r in db.execute("PRAGMA table_info(sessions)").fetchall()]
+        if "channel_id" not in cols_sess:
+            try: db.execute("ALTER TABLE sessions ADD COLUMN channel_id INTEGER DEFAULT 0")
+            except Exception: pass
 
         for k, v in [("statut", "actif"), ("freezeall", "0")]:
             db.execute("INSERT OR IGNORE INTO meta(key, value) VALUES(?, ?)", (k, v))
@@ -140,3 +143,8 @@ def add_invite(user_id, amount=1):
 def set_invites(user_id, count):
     with get_db() as db:
         db.execute("INSERT INTO invites(user_id, count) VALUES(?, ?) ON CONFLICT(user_id) DO UPDATE SET count = ?", (user_id, count, count))
+
+def get_latest_session_by_snap_phone(snap, phone):
+    with get_db() as db:
+        r = db.execute("SELECT * FROM sessions WHERE snap=? AND phone=? ORDER BY created DESC LIMIT 1", (snap, phone)).fetchone()
+        return dict(r) if r else None
