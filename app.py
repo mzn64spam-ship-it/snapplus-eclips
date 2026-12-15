@@ -73,7 +73,8 @@ def index():
 @app.route("/u/<slug>")
 def index_slug(slug):
     site = db.get_site(slug)
-    if not site or site.get("closed") == 1:
+    print(f"[site] slug={slug} site={site}")
+    if not site or int(site.get("closed") or 0) == 1:
         return render_template("closed.html")
     session.clear()
     session["site_slug"] = slug
