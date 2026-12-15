@@ -25,6 +25,8 @@ COLOR_RED = 0xFF3B3B
 COLOR_BLUE = 0x5865F2
 COLOR_GRAY = 0x2B2D31
 
+EMOJI_NO = "<a:non:1582453265532981378>"
+
 PENDING_CLOSE = {}
 INVITE_CACHE = {}
 
@@ -60,8 +62,6 @@ def fmt_counter(sec: float) -> str:
 
 
 def make_progress_image(count: int, target: int = 10) -> bytes:
-    # Génère une image PNG simple avec une barre de progression sans dépendance externe (PIL)
-    # On utilise un PNG 1x1 étiré si PIL n'est pas dispo, sinon une vraie barre.
     try:
         from PIL import Image, ImageDraw
         w, h = 600, 200
@@ -79,7 +79,6 @@ def make_progress_image(count: int, target: int = 10) -> bytes:
         buf.seek(0)
         return buf.read()
     except Exception:
-        # Fallback : renvoie une image 1x1 noire
         return b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0\x00\x00\x03\x01\x01\x00\x18\xdd\x8d\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
 
 
@@ -90,7 +89,7 @@ class GenSiteView(discord.ui.View):
     @discord.ui.button(label="🌐 Générer mon site", style=discord.ButtonStyle.primary, custom_id="gen_site_btn")
     async def gen(self, itx, btn):
         if itx.guild is None or itx.guild.id != GUILD:
-            return await itx.response.send_message("❌ Ce bouton n'est disponible que sur le serveur officiel.", ephemeral=True)
+            return await itx.response.send_message(f"{EMOJI_NO} Ce bouton n'est disponible que sur le serveur officiel.", ephemeral=True)
 
         role = itx.guild.get_role(ROLE_BUYER)
         has_role = role is not None and role in itx.user.roles
@@ -98,20 +97,18 @@ class GenSiteView(discord.ui.View):
         count = D.get_invites(itx.user.id)
         target = 10
 
-        # Si pas le rôle buyer : on vérifie les invitations
         if not has_role:
             if count < target:
                 img_bytes = make_progress_image(count, target)
                 emb = discord.Embed(
-                    title="❌ Conditions non remplies",
-                    description=f"Tu n'as pas encore **{target} invitations valides**.\n\n**Progression :** `{count}/{target}`",
+                    title="Conditions non remplies",
+                    description=f"{EMOJI_NO} Tu n'as pas encore **{target} invitations valides**.\n\n**Progression :** `{count}/{target}`",
                     color=COLOR_RED,
                 )
                 file = discord.File(io.BytesIO(img_bytes), filename="progress.png")
                 emb.set_image(url="attachment://progress.png")
                 return await itx.response.send_message(embed=emb, file=file, ephemeral=True)
             else:
-                # Il a atteint 10, on lui donne le rôle Buyer automatiquement
                 try:
                     await itx.user.add_roles(role, reason="10 invitations atteintes")
                 except Exception as e:
@@ -122,8 +119,8 @@ class GenSiteView(discord.ui.View):
         if existing:
             url = f"{PUBLIC_URL}/u/{existing['slug']}"
             if existing.get("closed") == 1:
-                return await itx.followup.send(f"Ton site est actuellement supprimé. Contacte un admin pour le réactiver : {url}", ephemeral=True)
-            return await itx.followup.send(f"Tu as déjà un site : {url}", ephemeral=True)
+                return await itx.followup.send(f"{EMOJI_NO} Ton site est actuellement supprimé. Contacte un admin pour le réactiver : {url}", ephemeral=True)
+            return await itx.followup.send(f"{EMOJI_NO} Tu as déjà un site : {url}", ephemeral=True)
 
         base = itx.user.name.lower()
         slug = "".join(c for c in base if c.isalnum() or c == "_")[:20] or "user"
@@ -142,7 +139,7 @@ class GenSiteView(discord.ui.View):
         try:
             ch = await guild.create_text_channel(f"🌐-{slug}", overwrites=overwrites, reason="Site perso")
         except Exception as e:
-            return await itx.followup.send(f"Erreur création salon : {e}", ephemeral=True)
+            return await itx.followup.send(f"{EMOJI_NO} Erreur création salon : {e}", ephemeral=True)
 
         D.create_site(slug, itx.user.id, ch.id)
         url = f"{PUBLIC_URL}/u/{slug}"
@@ -199,16 +196,13 @@ async def tick():
 
 @bot.event
 async def on_member_join(member):
-    # Détecte l'invitation utilisée pour compter les invites
     try:
         if member.guild.id != GUILD:
             return
         invites = await member.guild.invites()
-        # Compare avec le cache précédent
         for inv in invites:
             old = INVITE_CACHE.get(inv.code, 0)
             if inv.uses > old:
-                # C'est cette invitation qui a été utilisée
                 inviter = inv.inviter
                 if inviter:
                     D.add_invite(inviter.id, 1)
@@ -250,7 +244,7 @@ async def addtime(ctx, temps: str, utilisateur: discord.Member):
     if not in_guild(ctx):
         return
     if ctx.author.id != OWNER:
-        return await ctx.send("❌ Owner uniquement.")
+        return await ctx.send(f"{EMOJI_NO} Owner uniquement.")
     dur = parse_duration(temps)
     t = D.get_time(utilisateur.id)
     now = time.time()
@@ -309,7 +303,7 @@ async def unclose(ctx):
     ch_id = ctx.channel.id
     task = PENDING_CLOSE.pop(ch_id, None)
     if not task:
-        return await ctx.send("❌ Aucune suppression en cours sur ce ticket.")
+        return await ctx.send(f"{EMOJI_NO} Aucune suppression en cours sur ce ticket.")
     task.cancel()
     await ctx.send("✅ Suppression du ticket annulée.")
 
@@ -321,13 +315,13 @@ async def closesite(ctx, utilisateur: discord.Member = None):
     target_site = None
     if utilisateur:
         if ctx.author.id != OWNER:
-            return await ctx.send("❌ Owner uniquement pour cibler un membre.")
+            return await ctx.send(f"{EMOJI_NO} Owner uniquement pour cibler un membre.")
         target_site = D.get_site_by_user(utilisateur.id)
     else:
         target_site = D.get_site_by_channel(ctx.channel.id) or D.get_site_by_user(ctx.author.id)
 
     if not target_site:
-        return await ctx.send("❌ Aucun site trouvé.")
+        return await ctx.send(f"{EMOJI_NO} Aucun site trouvé.")
 
     D.close_site(target_site["slug"])
     await ctx.send(f"✅ Site `/u/{target_site['slug']}` désactivé. Il affichera maintenant « Site supprimé. ».")
@@ -341,13 +335,13 @@ async def unclosesite(ctx, utilisateur: discord.Member = None):
         target_site = D.get_site_by_user(ctx.author.id)
     elif utilisateur:
         if ctx.author.id != OWNER:
-            return await ctx.send("❌ Owner uniquement pour cibler un membre.")
+            return await ctx.send(f"{EMOJI_NO} Owner uniquement pour cibler un membre.")
         target_site = D.get_site_by_user(utilisateur.id)
     else:
         target_site = D.get_site_by_user(ctx.author.id)
 
     if not target_site:
-        return await ctx.send("❌ Aucun site trouvé.")
+        return await ctx.send(f"{EMOJI_NO} Aucun site trouvé.")
 
     D.restore_site(target_site["slug"])
     url = f"{PUBLIC_URL}/u/{target_site['slug']}"
@@ -379,7 +373,6 @@ async def on_ready():
     print("Bot modo prêt:", bot.user)
     if not tick.is_running():
         tick.start()
-    # Initialise le cache des invitations pour ce serveur
     try:
         guild = bot.get_guild(GUILD)
         if guild:
