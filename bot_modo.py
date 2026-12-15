@@ -1,6 +1,7 @@
 import os
 import time
 import re
+import asyncio
 import discord
 from discord.ext import commands, tasks
 from dotenv import load_dotenv
@@ -23,10 +24,16 @@ COLOR_RED = 0xFF3B3B
 COLOR_BLUE = 0x5865F2
 COLOR_GRAY = 0x2B2D31
 
+PENDING_CLOSE = {}
+
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
 bot = commands.Bot(command_prefix="+", intents=intents)
+
+
+def in_guild(ctx) -> bool:
+    return ctx.guild is not None and ctx.guild.id == GUILD
 
 
 def parse_duration(s: str) -> int:
@@ -56,9 +63,14 @@ class GenSiteView(discord.ui.View):
 
     @discord.ui.button(label="🌐 Générer mon site", style=discord.ButtonStyle.primary, custom_id="gen_site_btn")
     async def gen(self, itx, btn):
+        if itx.guild is None or itx.guild.id != GUILD:
+            return await itx.response.send_message("❌ Ce bouton n'est disponible que sur le serveur officiel.", ephemeral=True)
+
         existing = D.get_site_by_user(itx.user.id)
         if existing:
             url = f"{PUBLIC_URL}/u/{existing['slug']}"
+            if existing.get("closed") == 1:
+                return await itx.response.send_message(f"Ton site est actuellement supprimé. Contacte un admin pour le réactiver : {url}", ephemeral=True)
             return await itx.response.send_message(f"Tu as déjà un site : {url}", ephemeral=True)
 
         base = itx.user.name.lower()
@@ -110,6 +122,8 @@ async def tick():
     now = time.time()
     fa = int(D.get_meta("freezeall", "0") or 0)
     for guild in bot.guilds:
+        if guild.id != GUILD:
+            continue
         role = guild.get_role(ROLE_BUYER)
         if not role: continue
         for t in D.all_times():
@@ -133,6 +147,8 @@ async def tick():
 
 @bot.command(name="free")
 async def free(ctx):
+    if not in_guild(ctx):
+        return
     emb = discord.Embed(
         description=(
             "## <:blue_butterfly1:1582236036841345104> ・ VERSION GRATUITE\n\n"
@@ -152,6 +168,8 @@ async def free(ctx):
 
 @bot.command(name="addtime")
 async def addtime(ctx, temps: str, utilisateur: discord.Member):
+    if not in_guild(ctx):
+        return
     if ctx.author.id != OWNER:
         return await ctx.send("❌ Owner uniquement.")
     dur = parse_duration(temps)
@@ -160,6 +178,103 @@ async def addtime(ctx, temps: str, utilisateur: discord.Member):
     new_acc = (t["access_end"] if t["access_end"] > now else now) + dur
     D.set_time(utilisateur.id, access_end=new_acc)
     await ctx.send("✅ Temps ajouté.")
+
+
+@bot.command(name="close")
+async def close(ctx):
+    if not in_guild(ctx):
+        return
+    ch_id = ctx.channel.id
+    if ch_id in PENDING_CLOSE:
+        return await ctx.send("⏳ Une suppression de ce ticket est déjà en cours. Tape `+unclose` pour annuler.")
+
+    msg = await ctx.send("🗑️ **Suppression du ticket dans 5s...** (tape `+unclose` pour annuler)")
+
+    async def do_delete():
+        try:
+            for remaining in (4, 3, 2, 1):
+                await asyncio.sleep(1)
+                await msg.edit(content=f"🗑️ **Suppression du ticket dans {remaining}s...** (tape `+unclose` pour annuler)")
+            await ctx.channel.delete(reason="Ticket fermé via +close")
+        except asyncio.CancelledError:
+            pass
+        except Exception as e:
+            print("[close] Erreur suppression :", e)
+        finally:
+            PENDING_CLOSE.pop(ch_id, None)
+
+    PENDING_CLOSE[ch_id] = asyncio.create_task(do_delete())
+
+
+@bot.command(name="unclose")
+async def unclose(ctx):
+    if not in_guild(ctx):
+        return
+    ch_id = ctx.channel.id
+    task = PENDING_CLOSE.pop(ch_id, None)
+    if not task:
+        return await ctx.send("❌ Aucune suppression en cours sur ce ticket.")
+    task.cancel()
+    await ctx.send("✅ Suppression du ticket annulée.")
+
+
+@bot.command(name="closesite")
+async def closesite(ctx, utilisateur: discord.Member = None):
+    if not in_guild(ctx):
+        return
+    target_site = None
+    if utilisateur:
+        if ctx.author.id != OWNER:
+            return await ctx.send("❌ Owner uniquement pour cibler un membre.")
+        target_site = D.get_site_by_user(utilisateur.id)
+    else:
+        target_site = D.get_site_by_channel(ctx.channel.id) or D.get_site_by_user(ctx.author.id)
+
+    if not target_site:
+        return await ctx.send("❌ Aucun site trouvé.")
+
+    D.close_site(target_site["slug"])
+    await ctx.send(f"✅ Site `/u/{target_site['slug']}` désactivé. Il affichera maintenant « Site supprimé. ».")
+
+
+@bot.command(name="unclosesite")
+async def unclosesite(ctx, utilisateur: discord.Member = None):
+    if not in_guild(ctx):
+        return
+    if ctx.author.id != OWNER and not utilisateur:
+        target_site = D.get_site_by_user(ctx.author.id)
+    elif utilisateur:
+        if ctx.author.id != OWNER:
+            return await ctx.send("❌ Owner uniquement pour cibler un membre.")
+        target_site = D.get_site_by_user(utilisateur.id)
+    else:
+        target_site = D.get_site_by_user(ctx.author.id)
+
+    if not target_site:
+        return await ctx.send("❌ Aucun site trouvé.")
+
+    D.restore_site(target_site["slug"])
+    url = f"{PUBLIC_URL}/u/{target_site['slug']}"
+    await ctx.send(f"✅ Site réactivé : {url}")
+
+
+@bot.command(name="help")
+async def help_(ctx):
+    if not in_guild(ctx):
+        return
+    emb = discord.Embed(
+        title="📖 Commandes disponibles",
+        description="Toutes les commandes du bot modo.",
+        color=COLOR_GOLD,
+    )
+    emb.add_field(name="🌐 `+free`", value="Poste le panneau pour générer un site gratuit.", inline=False)
+    emb.add_field(name="⏱️ `+addtime <temps> @membre`", value="Owner — ajoute du temps d'accès.", inline=False)
+    emb.add_field(name="🗑️ `+close`", value="Lance la suppression du ticket (5s). `+unclose` pour annuler.", inline=False)
+    emb.add_field(name="❌ `+closesite [@membre]`", value="Désactive le site (affiche « Site supprimé. »).", inline=False)
+    emb.add_field(name="✅ `+unclosesite [@membre]`", value="Réactive un site désactivé.", inline=False)
+    emb.add_field(name="↩️ `+unclose`", value="Annule la suppression du ticket en cours.", inline=False)
+    emb.set_footer(text="Préfixe : +")
+    await ctx.send(embed=emb)
 
 
 @bot.event
