@@ -94,7 +94,8 @@ class GenSiteView(discord.ui.View):
         await itx.response.defer(ephemeral=True)
 
         role = itx.guild.get_role(ROLE_BUYER)
-        has_role = role is not None and role in itx.user.roles
+        # Owner bypass + Buyer bypass les 10 invites
+        has_role = (itx.user.id == OWNER) or (role is not None and role in itx.user.roles)
 
         count = D.get_invites(itx.user.id)
         target = 10
@@ -336,7 +337,6 @@ async def unclosesite(ctx, utilisateur: discord.Member = None):
             return await ctx.send(f"{EMOJI_NO} Owner uniquement pour cibler un membre.")
         target_site = D.get_site_by_user(utilisateur.id)
     else:
-        # CORRECTION : on regarde d'abord le salon dans lequel on tape
         target_site = D.get_site_by_channel(ctx.channel.id) or D.get_site_by_user(ctx.author.id)
 
     if not target_site:
@@ -370,6 +370,8 @@ async def help_(ctx):
 @bot.event
 async def on_ready():
     print("Bot modo prêt:", bot.user)
+    # Rend les anciens panneaux +free cliquables même après redéploiement
+    bot.add_view(GenSiteView())
     if not tick.is_running():
         tick.start()
     try:
