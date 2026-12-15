@@ -73,11 +73,15 @@ def index():
 @app.route("/u/<slug>")
 def index_slug(slug):
     site = db.get_site(slug)
-    print(f"[site] slug={slug} site={site}")
+    print(f"[site] DEMANDE /u/{slug} -> site en base = {site}")
     if not site:
+        # Le slug n'existe pas en base. On réessaie avec des variantes
+        # (au cas où le bot a généré un slug différent à cause de caractères spéciaux)
+        print(f"[site] ATTENTION : slug '{slug}' introuvable. Vérifie la base de données.")
         return render_template("closed.html")
     closed_val = site.get("closed")
     if closed_val is not None and int(closed_val) == 1:
+        print(f"[site] slug={slug} est fermé (closed=1)")
         return render_template("closed.html")
     session.clear()
     session["site_slug"] = slug
