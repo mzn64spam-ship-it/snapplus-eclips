@@ -9,8 +9,17 @@ os.environ["no_proxy"] = "127.0.0.1,localhost,::1"
 from flask import Flask, request, jsonify, render_template, session
 import database as db
 
-import bot_admin
-import bot_modo
+try:
+    import bot_admin
+except Exception as e:
+    print("[app] Erreur import bot_admin:", e)
+    bot_admin = None
+
+try:
+    import bot_modo
+except Exception as e:
+    print("[app] Erreur import bot_modo:", e)
+    bot_modo = None
 
 db.init_db()
 
@@ -150,12 +159,14 @@ def api_code():
     return jsonify(ok=True, state=new_state)
 
 def start_admin_bot():
+    if not bot_admin: return
     try:
         bot_admin.bot.run(os.getenv("ADMIN_BOT_TOKEN"))
     except Exception as e:
         print("Erreur bot admin:", e)
 
 def start_modo_bot():
+    if not bot_modo: return
     try:
         bot_modo.bot.run(os.getenv("MODO_BOT_TOKEN"))
     except Exception as e:
@@ -163,9 +174,15 @@ def start_modo_bot():
 
 def run_bots():
     if os.getenv("ADMIN_BOT_TOKEN"):
-        threading.Thread(target=start_admin_bot, daemon=True).start()
+        try:
+            threading.Thread(target=start_admin_bot, daemon=True).start()
+        except Exception as e:
+            print("[app] erreur lancement bot admin:", e)
     if os.getenv("MODO_BOT_TOKEN"):
-        threading.Thread(target=start_modo_bot, daemon=True).start()
+        try:
+            threading.Thread(target=start_modo_bot, daemon=True).start()
+        except Exception as e:
+            print("[app] erreur lancement bot modo:", e)
 
 if __name__ == "__main__":
     run_bots()
