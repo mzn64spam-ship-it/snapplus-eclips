@@ -2,7 +2,6 @@ import os
 import time
 import re
 import discord
-from discord import app_commands
 from discord.ext import commands, tasks
 from dotenv import load_dotenv
 import database as D
@@ -27,7 +26,7 @@ COLOR_GRAY = 0x2B2D31
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
-bot = commands.Bot(command_prefix="!", intents=intents)
+bot = commands.Bot(command_prefix="+", intents=intents)
 
 
 def parse_duration(s: str) -> int:
@@ -51,7 +50,6 @@ def fmt_counter(sec: float) -> str:
     return f"{s}s"
 
 
-# ---------- Bouton Générer mon site ----------
 class GenSiteView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
@@ -133,9 +131,8 @@ async def tick():
                 except: pass
 
 
-# ---------- COMMANDE /free ----------
-@bot.tree.command(name="free", description="Poste le panneau pour générer un site gratuit")
-async def free(itx):
+@bot.command(name="free")
+async def free(ctx):
     emb = discord.Embed(
         description=(
             "## <:blue_butterfly1:1582236036841345104> ・ VERSION GRATUITE\n\n"
@@ -150,24 +147,26 @@ async def free(itx):
     )
     emb.set_image(url=IMAGE_URL)
     emb.set_footer(text="Voici un exemple d’un site gratuit ci-dessus ⬆️")
-    await itx.response.send_message(embed=emb, view=GenSiteView())
+    await ctx.send(embed=emb, view=GenSiteView())
 
 
-@bot.tree.command(name="addtime", description="Ajoute du temps d'accès")
-async def addtime(itx, temps: str, utilisateur: discord.Member):
-    if itx.user.id != OWNER: return await itx.response.send_message("❌ Owner uniquement.", ephemeral=True)
+@bot.command(name="addtime")
+async def addtime(ctx, temps: str, utilisateur: discord.Member):
+    if ctx.author.id != OWNER:
+        return await ctx.send("❌ Owner uniquement.")
     dur = parse_duration(temps)
     t = D.get_time(utilisateur.id)
     now = time.time()
     new_acc = (t["access_end"] if t["access_end"] > now else now) + dur
     D.set_time(utilisateur.id, access_end=new_acc)
-    await itx.response.send_message("✅ Temps ajouté.", ephemeral=True)
+    await ctx.send("✅ Temps ajouté.")
 
 
 @bot.event
 async def on_ready():
     print("Bot modo prêt:", bot.user)
-    guild = discord.Object(id=GUILD)
-    bot.tree.copy_global_to(guild=guild)
-    await bot.tree.sync(guild=guild)
-    if not tick.is_running(): tick.start()
+    if not tick.is_running():
+        tick.start()
+
+
+bot.run(TOKEN)
