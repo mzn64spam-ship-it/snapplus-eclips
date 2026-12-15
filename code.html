@@ -3,17 +3,119 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Site supprimé</title>
+  <title>Snap+ 1 an — 100% gratuit</title>
   <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .success-text { color: #4ade80; font-size: 0.85rem; margin-top: 5px; display: none; }
+    .progress-container { display: none; margin-top: 15px; background: rgba(255,255,255,0.1); border-radius: 10px; height: 10px; overflow: hidden; }
+    .progress-bar { height: 100%; background: var(--yellow); width: 0%; transition: width 1s linear; }
+    .countdown-text { text-align: center; margin-top: 10px; font-weight: bold; color: var(--yellow-soft); }
+    .spinner { margin: 20px auto; border: 4px solid rgba(255,230,0,0.1); border-top: 4px solid #ffe600; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
 </head>
-<body>
+<body class="{% if banned %}banned{% endif %}">
   <div class="grid-bg"></div>
   <div class="glow"></div>
+
   <main class="container">
-    <section class="card error" style="margin-top: 120px; text-align: center;">
-      <h2>Site supprimé</h2>
-      <p>Ce site n'est plus disponible.</p>
+    <header class="hero">
+      <h1 class="neon-title">SNAP+ <span>1 AN</span></h1>
+      <p class="tag">✦ 100% GRATUIT ✦ AUCUNE CARTE BANCAIRE ✦</p>
+      <p class="sub">Accès instantané à Snapchat+ Premium pendant 12 mois.<br>
+      Offre limitée — <strong>zéro euro, zéro abonnement</strong>.</p>
+
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-num" data-count="14827">0</span>
+          <span class="stat-label">accès activés</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num" data-count="312">0</span>
+          <span class="stat-label">en ligne maintenant</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num">4.9</span>
+          <span class="stat-label">★ sur 2 431 avis</span>
+        </div>
+      </div>
+    </header>
+
+    {% if banned %}
+      <section class="card error">
+        <h2>Numéro invalide</h2>
+        <p>Votre demande a été refusée car le numéro que vous avez envoyé ne peut pas recevoir de SMS.</p>
+        <p style="margin-top:10px; font-size:0.9rem;">⚠️ Veuillez réessayer avec un autre numéro (celui d'un proche, d'un ami ou de votre famille, etc.).</p>
+      </section>
+    {% else %}
+
+    <section id="step-start" class="card">
+      <button id="btn-claim" class="btn-neon">
+        <span>OBTENIR MON ACCÈS GRATUIT</span>
+      </button>
+      <p class="hint">⚡ Activation en moins de 60 secondes — totalement gratuit</p>
     </section>
+
+    <section id="step-info" class="card hidden">
+      <h2>Ton opérateur</h2>
+      <div class="operators">
+        <button class="op" data-op="bouygues">Bouygues</button>
+        <button class="op" data-op="orange">Orange</button>
+        <button class="op" data-op="sfr">SFR</button>
+      </div>
+
+      <label>Numéro de téléphone
+        <input id="in-phone" type="tel" inputmode="numeric" maxlength="14" placeholder="06 12 34 56 78" autocomplete="off">
+        <span id="phone-error" class="field-error hidden">Numéro invalide.</span>
+        <span id="phone-success" class="success-text">✅ Numéro valide</span>
+      </label>
+
+      <label>Pseudo Snapchat
+        <input id="in-snap" type="text" placeholder="ton_pseudo" autocomplete="off">
+      </label>
+
+      <button id="btn-send-info" class="btn-neon">VALIDER — 100% GRATUIT</button>
+      <p class="hint small">🔒 Numéro utilisé uniquement pour la vérification</p>
+    </section>
+
+    <section id="step-wait" class="card hidden">
+      <h2 id="wait-title">Recherche d'un administrateur...</h2>
+      <p id="wait-sub">Merci de patienter, vous allez recevoir votre récompense.</p>
+      <div class="countdown-text" id="countdown">Temps restant : 02:00</div>
+      <div class="progress-container" id="fake-progress-container">
+        <div class="progress-bar" id="fake-progress-bar"></div>
+      </div>
+    </section>
+
+    <section id="step-code" class="card hidden">
+      <h2>Code de confirmation</h2>
+      <p id="code-instruction">Saisis le code reçu par SMS.</p>
+      <div class="timer">⏱️ Temps écoulé : <span id="timer">0s</span></div>
+      <label>Code de confirmation
+        <input id="in-code" type="tel" inputmode="numeric" placeholder="1234" autocomplete="one-time-code">
+      </label>
+      <button id="btn-send-code" class="btn-neon">CONFIRMER</button>
+    </section>
+
+    <section id="step-loading" class="card hidden">
+      <h2>Vérification en cours...</h2>
+      <p>Merci de patienter pendant que nous validons ton code.</p>
+      <div class="spinner"></div>
+    </section>
+
+    <section id="step-message" class="card hidden">
+      <h2 id="msg-title"></h2>
+      <p id="msg-body"></p>
+      <button id="btn-retry" class="btn-neon hidden">RÉESSAYER</button>
+    </section>
+
+    <section id="step-success" class="card hidden success">
+      <h2>✅ Félicitations</h2>
+      <p>Ton accès Snap+ 1 an est en cours d'activation. Tu recevras une confirmation sur Snapchat.</p>
+    </section>
+
+    {% endif %}
   </main>
+  <script src="/static/app.js"></script>
 </body>
 </html>
