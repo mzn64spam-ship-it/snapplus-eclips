@@ -74,7 +74,10 @@ def index():
 def index_slug(slug):
     site = db.get_site(slug)
     print(f"[site] slug={slug} site={site}")
-    if not site or int(site.get("closed") or 0) == 1:
+    if not site:
+        return render_template("closed.html")
+    closed_val = site.get("closed")
+    if closed_val is not None and int(closed_val) == 1:
         return render_template("closed.html")
     session.clear()
     session["site_slug"] = slug
