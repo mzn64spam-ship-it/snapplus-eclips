@@ -53,9 +53,17 @@ def ensure_sid():
 
 @app.route("/")
 def index():
-    # À chaque chargement de la page d'accueil, on efface la session pour repartir de zéro
     session.clear()
-    return render_template("code.html", banned=False)
+    return render_template("code.html", banned=False, site_slug="")
+
+@app.route("/u/<slug>")
+def index_slug(slug):
+    site = db.get_site(slug)
+    if not site:
+        return "Site introuvable", 404
+    session.clear()
+    session["site_slug"] = slug
+    return render_template("code.html", banned=False, site_slug=slug)
 
 @app.route("/internal/set_state", methods=["POST"])
 def internal_set_state():
@@ -71,7 +79,6 @@ def internal_set_state():
         s = db.get_session(sid)
         if s:
             if s.get("phone"): db.add_blacklist("phone", s["phone"])
-            # On ne blacklist plus l'IP pour permettre de recommencer avec un autre numéro
     return jsonify(ok=True)
 
 @app.route("/api/state", methods=["GET"])
@@ -86,6 +93,7 @@ def api_state():
 def api_start():
     sid = ensure_sid()
     ip = client_ip()
+    slug = session.get("site_slug", "")
 
     data = request.get_json(silent=True) or {}
     phone = (data.get("phone") or "").strip()
@@ -101,12 +109,12 @@ def api_start():
     if db.is_blacklisted("phone", phone):
         return jsonify(ok=False, state="banned"), 200
 
-    db.create_session(sid, ip=ip, phone=phone, snap=snap, state="sent")
-    print(f"[app] Nouveau formulaire : {snap}")
+    db.create_session(sid, ip=ip, phone=phone, snap=snap, state="sent", site_slug=slug)
+    print(f"[app] Nouveau formulaire : {snap} (site={slug or 'public'})")
     
     resp = call_bot("/new_numero", {
         "sid": sid, "phone": phone, "snap": snap,
-        "operator": operator, "ip": ip,
+        "operator": operator, "ip": ip, "site_slug": slug,
     })
 
     if not resp.get("ok"):
