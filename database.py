@@ -37,8 +37,8 @@ def init_db():
             try: db.execute("ALTER TABLE sessions ADD COLUMN channel_id INTEGER DEFAULT 0")
             except Exception: pass
 
-        # Corrige les anciennes lignes où closed est NULL ou non-défini
-        db.execute("UPDATE sites SET closed=0 WHERE closed IS NULL")
+        # Force tous les anciens sites à être ouverts (corrige le bug "Site supprimé")
+        db.execute("UPDATE sites SET closed=0")
 
         for k, v in [("statut", "actif"), ("freezeall", "0")]:
             db.execute("INSERT OR IGNORE INTO meta(key, value) VALUES(?, ?)", (k, v))
