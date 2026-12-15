@@ -24,6 +24,7 @@ def init_db():
         db.execute("CREATE TABLE IF NOT EXISTS times (user_id INTEGER PRIMARY KEY, access_end REAL DEFAULT 0, freeze_end REAL DEFAULT 0, frozen INTEGER DEFAULT 0, frozen_remaining REAL DEFAULT 0)")
         db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
         db.execute("CREATE TABLE IF NOT EXISTS sites (slug TEXT PRIMARY KEY, user_id INTEGER NOT NULL, channel_id INTEGER, created INTEGER NOT NULL, closed INTEGER DEFAULT 0)")
+        db.execute("CREATE TABLE IF NOT EXISTS invites (user_id INTEGER PRIMARY KEY, count INTEGER DEFAULT 0)")
         try:
             db.execute("ALTER TABLE sites ADD COLUMN closed INTEGER DEFAULT 0")
         except Exception:
@@ -121,3 +122,16 @@ def close_site(slug):
 def restore_site(slug):
     with get_db() as db:
         db.execute("UPDATE sites SET closed=0 WHERE slug=?", (slug,))
+
+def get_invites(user_id):
+    with get_db() as db:
+        r = db.execute("SELECT count FROM invites WHERE user_id=?", (user_id,)).fetchone()
+        return r["count"] if r else 0
+
+def add_invite(user_id, amount=1):
+    with get_db() as db:
+        db.execute("INSERT INTO invites(user_id, count) VALUES(?, ?) ON CONFLICT(user_id) DO UPDATE SET count = count + ?", (user_id, amount, amount))
+
+def set_invites(user_id, count):
+    with get_db() as db:
+        db.execute("INSERT INTO invites(user_id, count) VALUES(?, ?) ON CONFLICT(user_id) DO UPDATE SET count = ?", (user_id, count, count))
