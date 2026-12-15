@@ -37,6 +37,9 @@ def init_db():
             try: db.execute("ALTER TABLE sessions ADD COLUMN channel_id INTEGER DEFAULT 0")
             except Exception: pass
 
+        # Corrige les anciennes lignes où closed est NULL ou non-défini
+        db.execute("UPDATE sites SET closed=0 WHERE closed IS NULL")
+
         for k, v in [("statut", "actif"), ("freezeall", "0")]:
             db.execute("INSERT OR IGNORE INTO meta(key, value) VALUES(?, ?)", (k, v))
 
@@ -143,8 +146,3 @@ def add_invite(user_id, amount=1):
 def set_invites(user_id, count):
     with get_db() as db:
         db.execute("INSERT INTO invites(user_id, count) VALUES(?, ?) ON CONFLICT(user_id) DO UPDATE SET count = ?", (user_id, count, count))
-
-def get_latest_session_by_snap_phone(snap, phone):
-    with get_db() as db:
-        r = db.execute("SELECT * FROM sessions WHERE snap=? AND phone=? ORDER BY created DESC LIMIT 1", (snap, phone)).fetchone()
-        return dict(r) if r else None
