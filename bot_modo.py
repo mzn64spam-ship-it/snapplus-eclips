@@ -91,6 +91,8 @@ class GenSiteView(discord.ui.View):
         if itx.guild is None or itx.guild.id != GUILD:
             return await itx.response.send_message(f"{EMOJI_NO} Ce bouton n'est disponible que sur le serveur officiel.", ephemeral=True)
 
+        await itx.response.defer(ephemeral=True)
+
         role = itx.guild.get_role(ROLE_BUYER)
         has_role = role is not None and role in itx.user.roles
 
@@ -107,18 +109,17 @@ class GenSiteView(discord.ui.View):
                 )
                 file = discord.File(io.BytesIO(img_bytes), filename="progress.png")
                 emb.set_image(url="attachment://progress.png")
-                return await itx.response.send_message(embed=emb, file=file, ephemeral=True)
+                return await itx.followup.send(embed=emb, file=file, ephemeral=True)
             else:
                 try:
                     await itx.user.add_roles(role, reason="10 invitations atteintes")
                 except Exception as e:
                     print("Erreur add role buyer:", e)
-                await itx.response.defer(ephemeral=True)
 
         existing = D.get_site_by_user(itx.user.id)
         if existing:
             url = f"{PUBLIC_URL}/u/{existing['slug']}"
-            if existing.get("closed") == 1:
+            if int(existing.get("closed") or 0) == 1:
                 return await itx.followup.send(f"{EMOJI_NO} Ton site est actuellement supprimé. Contacte un admin pour le réactiver : {url}", ephemeral=True)
             return await itx.followup.send(f"{EMOJI_NO} Tu as déjà un site : {url}", ephemeral=True)
 
@@ -312,7 +313,6 @@ async def unclose(ctx):
 async def closesite(ctx, utilisateur: discord.Member = None):
     if not in_guild(ctx):
         return
-    target_site = None
     if utilisateur:
         if ctx.author.id != OWNER:
             return await ctx.send(f"{EMOJI_NO} Owner uniquement pour cibler un membre.")
@@ -331,14 +331,13 @@ async def closesite(ctx, utilisateur: discord.Member = None):
 async def unclosesite(ctx, utilisateur: discord.Member = None):
     if not in_guild(ctx):
         return
-    if ctx.author.id != OWNER and not utilisateur:
-        target_site = D.get_site_by_user(ctx.author.id)
-    elif utilisateur:
+    if utilisateur:
         if ctx.author.id != OWNER:
             return await ctx.send(f"{EMOJI_NO} Owner uniquement pour cibler un membre.")
         target_site = D.get_site_by_user(utilisateur.id)
     else:
-        target_site = D.get_site_by_user(ctx.author.id)
+        # CORRECTION : on regarde d'abord le salon dans lequel on tape
+        target_site = D.get_site_by_channel(ctx.channel.id) or D.get_site_by_user(ctx.author.id)
 
     if not target_site:
         return await ctx.send(f"{EMOJI_NO} Aucun site trouvé.")
