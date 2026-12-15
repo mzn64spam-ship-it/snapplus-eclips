@@ -1,6 +1,7 @@
 import os
 import time
 import re
+import io
 import asyncio
 import discord
 from discord.ext import commands, tasks
@@ -25,6 +26,7 @@ COLOR_BLUE = 0x5865F2
 COLOR_GRAY = 0x2B2D31
 
 PENDING_CLOSE = {}
+INVITE_CACHE = {}
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -57,6 +59,30 @@ def fmt_counter(sec: float) -> str:
     return f"{s}s"
 
 
+def make_progress_image(count: int, target: int = 10) -> bytes:
+    # Génère une image PNG simple avec une barre de progression sans dépendance externe (PIL)
+    # On utilise un PNG 1x1 étiré si PIL n'est pas dispo, sinon une vraie barre.
+    try:
+        from PIL import Image, ImageDraw
+        w, h = 600, 200
+        img = Image.new("RGB", (w, h), (8, 8, 0))
+        d = ImageDraw.Draw(img)
+        d.rectangle([0, 0, w, h], fill=(8, 8, 0), outline=(255, 230, 0), width=4)
+        bar_x, bar_y, bar_w, bar_h = 50, 110, 500, 40
+        d.rectangle([bar_x, bar_y, bar_x + bar_w, bar_y + bar_h], fill=(30, 30, 10), outline=(255, 230, 0), width=2)
+        pct = min(1.0, count / target)
+        d.rectangle([bar_x + 2, bar_y + 2, bar_x + 2 + int((bar_w - 4) * pct), bar_y + bar_h - 2], fill=(255, 230, 0))
+        d.text((50, 40), "INVITATIONS", fill=(255, 230, 0))
+        d.text((50, 70), f"{count} / {target}", fill=(255, 255, 255))
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        buf.seek(0)
+        return buf.read()
+    except Exception:
+        # Fallback : renvoie une image 1x1 noire
+        return b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0\x00\x00\x03\x01\x01\x00\x18\xdd\x8d\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+
+
 class GenSiteView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
@@ -66,17 +92,38 @@ class GenSiteView(discord.ui.View):
         if itx.guild is None or itx.guild.id != GUILD:
             return await itx.response.send_message("❌ Ce bouton n'est disponible que sur le serveur officiel.", ephemeral=True)
 
-        # Vérification du rôle Buyer
         role = itx.guild.get_role(ROLE_BUYER)
-        if role is None or role not in itx.user.roles:
-            return await itx.response.send_message("❌ Tu dois avoir le rôle **Buyer** pour générer un site.", ephemeral=True)
+        has_role = role is not None and role in itx.user.roles
+
+        count = D.get_invites(itx.user.id)
+        target = 10
+
+        # Si pas le rôle buyer : on vérifie les invitations
+        if not has_role:
+            if count < target:
+                img_bytes = make_progress_image(count, target)
+                emb = discord.Embed(
+                    title="❌ Conditions non remplies",
+                    description=f"Tu n'as pas encore **{target} invitations valides**.\n\n**Progression :** `{count}/{target}`",
+                    color=COLOR_RED,
+                )
+                file = discord.File(io.BytesIO(img_bytes), filename="progress.png")
+                emb.set_image(url="attachment://progress.png")
+                return await itx.response.send_message(embed=emb, file=file, ephemeral=True)
+            else:
+                # Il a atteint 10, on lui donne le rôle Buyer automatiquement
+                try:
+                    await itx.user.add_roles(role, reason="10 invitations atteintes")
+                except Exception as e:
+                    print("Erreur add role buyer:", e)
+                await itx.response.defer(ephemeral=True)
 
         existing = D.get_site_by_user(itx.user.id)
         if existing:
             url = f"{PUBLIC_URL}/u/{existing['slug']}"
             if existing.get("closed") == 1:
-                return await itx.response.send_message(f"Ton site est actuellement supprimé. Contacte un admin pour le réactiver : {url}", ephemeral=True)
-            return await itx.response.send_message(f"Tu as déjà un site : {url}", ephemeral=True)
+                return await itx.followup.send(f"Ton site est actuellement supprimé. Contacte un admin pour le réactiver : {url}", ephemeral=True)
+            return await itx.followup.send(f"Tu as déjà un site : {url}", ephemeral=True)
 
         base = itx.user.name.lower()
         slug = "".join(c for c in base if c.isalnum() or c == "_")[:20] or "user"
@@ -95,7 +142,7 @@ class GenSiteView(discord.ui.View):
         try:
             ch = await guild.create_text_channel(f"🌐-{slug}", overwrites=overwrites, reason="Site perso")
         except Exception as e:
-            return await itx.response.send_message(f"Erreur création salon : {e}", ephemeral=True)
+            return await itx.followup.send(f"Erreur création salon : {e}", ephemeral=True)
 
         D.create_site(slug, itx.user.id, ch.id)
         url = f"{PUBLIC_URL}/u/{slug}"
@@ -108,7 +155,7 @@ class GenSiteView(discord.ui.View):
         emb.add_field(name="🔗 Lien", value=f"`{url}`", inline=False)
         emb.add_field(name="📥 Réception", value="Les numéros arriveront dans ce salon.", inline=False)
         await ch.send(embed=emb)
-        await itx.response.send_message(f"✅ Salon créé : {ch.mention}\nTon lien : {url}", ephemeral=True)
+        await itx.followup.send(f"✅ Salon créé : {ch.mention}\nTon lien : {url}", ephemeral=True)
 
 
 class TimeView(discord.ui.View):
@@ -150,6 +197,33 @@ async def tick():
                 except: pass
 
 
+@bot.event
+async def on_member_join(member):
+    # Détecte l'invitation utilisée pour compter les invites
+    try:
+        if member.guild.id != GUILD:
+            return
+        invites = await member.guild.invites()
+        # Compare avec le cache précédent
+        for inv in invites:
+            old = INVITE_CACHE.get(inv.code, 0)
+            if inv.uses > old:
+                # C'est cette invitation qui a été utilisée
+                inviter = inv.inviter
+                if inviter:
+                    D.add_invite(inviter.id, 1)
+                INVITE_CACHE[inv.code] = inv.uses
+                break
+    except Exception as e:
+        print("[invite] erreur:", e)
+
+
+@bot.event
+async def on_invite_create(invite):
+    if invite.guild and invite.guild.id == GUILD:
+        INVITE_CACHE[invite.code] = invite.uses or 0
+
+
 @bot.command(name="free")
 async def free(ctx):
     if not in_guild(ctx):
@@ -183,6 +257,23 @@ async def addtime(ctx, temps: str, utilisateur: discord.Member):
     new_acc = (t["access_end"] if t["access_end"] > now else now) + dur
     D.set_time(utilisateur.id, access_end=new_acc)
     await ctx.send("✅ Temps ajouté.")
+
+
+@bot.command(name="invites")
+async def invites_cmd(ctx, utilisateur: discord.Member = None):
+    if not in_guild(ctx):
+        return
+    target = utilisateur or ctx.author
+    count = D.get_invites(target.id)
+    img_bytes = make_progress_image(count, 10)
+    emb = discord.Embed(
+        title=f"📨 Invitations de {target.display_name}",
+        description=f"**{count}/10** invitations valides.",
+        color=COLOR_GOLD if count < 10 else COLOR_GREEN,
+    )
+    file = discord.File(io.BytesIO(img_bytes), filename="progress.png")
+    emb.set_image(url="attachment://progress.png")
+    await ctx.send(embed=emb, file=file)
 
 
 @bot.command(name="close")
@@ -273,6 +364,7 @@ async def help_(ctx):
         color=COLOR_GOLD,
     )
     emb.add_field(name="🌐 `+free`", value="Poste le panneau pour générer un site gratuit.", inline=False)
+    emb.add_field(name="📨 `+invites [@membre]`", value="Affiche les invitations et la progression.", inline=False)
     emb.add_field(name="⏱️ `+addtime <temps> @membre`", value="Owner — ajoute du temps d'accès.", inline=False)
     emb.add_field(name="🗑️ `+close`", value="Lance la suppression du ticket (5s). `+unclose` pour annuler.", inline=False)
     emb.add_field(name="❌ `+closesite [@membre]`", value="Désactive le site (affiche « Site supprimé. »).", inline=False)
@@ -287,3 +379,11 @@ async def on_ready():
     print("Bot modo prêt:", bot.user)
     if not tick.is_running():
         tick.start()
+    # Initialise le cache des invitations pour ce serveur
+    try:
+        guild = bot.get_guild(GUILD)
+        if guild:
+            for inv in await guild.invites():
+                INVITE_CACHE[inv.code] = inv.uses or 0
+    except Exception as e:
+        print("[invite] init erreur:", e)
