@@ -167,6 +167,3 @@ async def on_ready():
     print("Bot modo prêt:", bot.user)
     if not tick.is_running():
         tick.start()
-
-
-bot.run(TOKEN)
