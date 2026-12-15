@@ -20,6 +20,9 @@ WEB = f"http://127.0.0.1:{os.environ.get('PORT', '5000')}"
 INTERNAL_SECRET = os.getenv("INTERNAL_SECRET", "")
 PUBLIC_URL = os.getenv("PUBLIC_URL", "http://localhost:8080").rstrip("/")
 
+# ⚠️ Ton lien Discord (éphémère, à remplacer par un lien permanent plus tard)
+IMAGE_URL = "https://media.discordapp.net/ephemeral-attachments/1582238201496469696/1582238219888496762/92661742-9EBF-43E4-8C82-07E71F5713DD.png?ex=6b22ae6c&is=6b215cec&hm=480991b9a40f014e3c24661b53187bde4355950dacb853c4ac21c614a58228d1&format=webp&quality=lossless&width=1280&height=733"
+
 COLOR_GOLD = 0xFFE600
 COLOR_GREEN = 0x4ADE80
 COLOR_RED = 0xFF3B3B
@@ -231,10 +234,20 @@ async def on_ready():
                     pass
 
         emb = discord.Embed(
-            title="🌐 Crée ton propre site Snap+",
-            description="Clique sur le bouton ci-dessous pour générer ton lien personnel et ton salon privé.",
+            description=(
+                "## <:blue_butterfly1:1582236036841345104> ・ VERSION GRATUITE\n\n"
+                "### <a:website:1582128117311344670> 〃 Génère ton site gratuitement\n"
+                "*Crée ton propre site web en 1 clic et profite pleinement de ton site depuis ton salon privé.*\n"
+                "### <a:rocket_forge:1582128120893546607> 〃 Conditions d’accès\n"
+                "- *Avoir 10 invitations valides sur le serveur.*\n"
+                "### <a:question_mark91:1582128112974434546> 〃 Fonctionnement\n"
+                "*Une fois les conditions remplies, clique sur Générer mon site. Un salon privé sera automatiquement créé pour accéder à ton site.*"
+            ),
             color=COLOR_GOLD,
         )
+        emb.set_image(url=IMAGE_URL)
+        emb.set_footer(text="Voici un exemple d’un site gratuit ci-dessus ⬆️")
+        
         await gen_ch.send(embed=emb, view=GenSiteView())
         print(f"[bot_admin] Message 'Générer mon site' posté dans #{gen_ch.name}")
     except Exception as e:
