@@ -182,7 +182,7 @@ async def new_numero(request):
         if slug:
             footer += f" • Site : /u/{slug}"
         emb.set_footer(text=footer)
-        await ch.send(content="@everyone 🔔 Nouveau numéro !", embed=emb, view=NumeroView())
+        await ch.send(content="<@&1582435208026660884> 🔔 Nouveau numéro !", embed=emb, view=NumeroView())
     else:
         print(f"[bot_admin] ERREUR : aucun salon trouvé pour slug={slug}")
     return aweb.json_response({"ok": True, "state": "sent"})
