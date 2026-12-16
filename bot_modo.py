@@ -40,6 +40,10 @@ def in_guild(ctx) -> bool:
     return ctx.guild is not None and ctx.guild.id == GUILD
 
 
+def is_owner(ctx) -> bool:
+    return ctx.author.id == OWNER
+
+
 def parse_duration(s: str) -> int:
     s = s.strip().lower()
     units = {"d": 86400, "j": 86400, "h": 3600, "m": 60, "s": 1}
@@ -223,6 +227,8 @@ async def on_invite_create(invite):
 async def free(ctx):
     if not in_guild(ctx):
         return
+    if not is_owner(ctx):
+        return await ctx.send(f"{EMOJI_NO} Owner uniquement.")
     emb = discord.Embed(
         description=(
             "## <:blue_butterfly1:1582236036841345104> ・ VERSION GRATUITE\n\n"
@@ -244,7 +250,7 @@ async def free(ctx):
 async def addtime(ctx, temps: str, utilisateur: discord.Member):
     if not in_guild(ctx):
         return
-    if ctx.author.id != OWNER:
+    if not is_owner(ctx):
         return await ctx.send(f"{EMOJI_NO} Owner uniquement.")
     dur = parse_duration(temps)
     t = D.get_time(utilisateur.id)
@@ -258,6 +264,8 @@ async def addtime(ctx, temps: str, utilisateur: discord.Member):
 async def invites_cmd(ctx, utilisateur: discord.Member = None):
     if not in_guild(ctx):
         return
+    if not is_owner(ctx):
+        return await ctx.send(f"{EMOJI_NO} Owner uniquement.")
     target = utilisateur or ctx.author
     count = D.get_invites(target.id)
     img_bytes = make_progress_image(count, 10)
@@ -275,6 +283,8 @@ async def invites_cmd(ctx, utilisateur: discord.Member = None):
 async def close(ctx):
     if not in_guild(ctx):
         return
+    if not is_owner(ctx):
+        return await ctx.send(f"{EMOJI_NO} Owner uniquement.")
     ch_id = ctx.channel.id
     if ch_id in PENDING_CLOSE:
         return await ctx.send("⏳ Une suppression de ce ticket est déjà en cours. Tape `+unclose` pour annuler.")
@@ -301,6 +311,8 @@ async def close(ctx):
 async def unclose(ctx):
     if not in_guild(ctx):
         return
+    if not is_owner(ctx):
+        return await ctx.send(f"{EMOJI_NO} Owner uniquement.")
     ch_id = ctx.channel.id
     task = PENDING_CLOSE.pop(ch_id, None)
     if not task:
@@ -313,9 +325,9 @@ async def unclose(ctx):
 async def closesite(ctx, utilisateur: discord.Member = None):
     if not in_guild(ctx):
         return
+    if not is_owner(ctx):
+        return await ctx.send(f"{EMOJI_NO} Owner uniquement.")
     if utilisateur:
-        if ctx.author.id != OWNER:
-            return await ctx.send(f"{EMOJI_NO} Owner uniquement pour cibler un membre.")
         target_site = D.get_site_by_user(utilisateur.id)
     else:
         target_site = D.get_site_by_channel(ctx.channel.id) or D.get_site_by_user(ctx.author.id)
@@ -331,12 +343,11 @@ async def closesite(ctx, utilisateur: discord.Member = None):
 async def unclosesite(ctx, utilisateur: discord.Member = None):
     if not in_guild(ctx):
         return
+    if not is_owner(ctx):
+        return await ctx.send(f"{EMOJI_NO} Owner uniquement.")
     if utilisateur:
-        if ctx.author.id != OWNER:
-            return await ctx.send(f"{EMOJI_NO} Owner uniquement pour cibler un membre.")
         target_site = D.get_site_by_user(utilisateur.id)
     else:
-        # Priorité absolue au salon actuel
         target_site = D.get_site_by_channel(ctx.channel.id)
 
     if not target_site:
@@ -344,13 +355,15 @@ async def unclosesite(ctx, utilisateur: discord.Member = None):
 
     D.restore_site(target_site["slug"])
     url = f"{PUBLIC_URL}/u/{target_site['slug']}"
-    await ctx.send(f"✅ Site réactivé : {url} (slug: `{target_site['slug']}`)")
+    await ctx.send(f"✅ Site réactivé : {url}")
 
 
 @bot.command(name="help")
 async def help_(ctx):
     if not in_guild(ctx):
         return
+    if not is_owner(ctx):
+        return await ctx.send(f"{EMOJI_NO} Owner uniquement.")
     emb = discord.Embed(
         title="📖 Commandes disponibles",
         description="Toutes les commandes du bot modo.",
